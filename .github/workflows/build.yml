@@ -12,7 +12,7 @@ on:
     inputs:
       boards:
         description: 'Board ids, comma separated, or "all" (every board with "build": true)'
-        default: "heltec_v4,tembed_cc1101"
+        default: "heltec_v4,heltec_v4_tft,tembed_cc1101"
         required: true
 
 concurrency:
@@ -35,7 +35,7 @@ jobs:
       - uses: actions/checkout@v4
       - id: p
         env:
-          WANT: ${{ github.event.inputs.boards || 'heltec_v4,tembed_cc1101' }}
+          WANT: ${{ github.event.inputs.boards || 'heltec_v4,heltec_v4_tft,tembed_cc1101' }}
         run: |
           python3 - <<'EOF' >> "$GITHUB_OUTPUT"
           import json, os, re
