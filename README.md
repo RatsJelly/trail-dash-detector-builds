@@ -9,7 +9,8 @@ GitHub compiles the Dash Detector firmware here, unsigned. Signing stays on the 
 - `ci/collect.py` - merges the boards into one `web/` folder (same layout as the PC build) + `build-info.json`.
 - `.github/workflows/build.yml` - runs on every push to `firmware/detector/` (Heltec V4 + T-Embed) or by hand
   (`boards`: ids or `all`). Each board builds in its own runner at the same time. Pinned to the PC's versions:
-  esp32 core 3.3.12, NimBLE-Arduino 2.5.2, LovyanGFX 1.3.0. Artifact: `detector-web-<version>` (30 days).
+  esp32 core 3.3.12, NimBLE-Arduino 2.5.2, LovyanGFX 1.3.0. Result: branch `out/v<version>` (the web folder,
+  one force-pushed commit) and the artifact `detector-web-<version>` (30 days).
 - `pc/sign-gh.ps1` / `.bat` - copied to the PC's TrailDashNightly folder. Signs `ota.sig` / `ota.vsig` with the
   Windows key `TrailDashOtaSigning` and checks it matches the pinned public key.
 
