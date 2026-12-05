@@ -60,4 +60,5 @@ typedef int portMUX_TYPE;
 #define portEXIT_CRITICAL(x) (void)(x)
 inline bool setCpuFrequencyMhz(uint32_t) { return true; }   // fw 2.27
 inline uint32_t esp_random() { return 0x2468ACE1u; }   // fw 2.35
+
 inline void esp_fill_random(void* b, size_t n) { for (size_t i = 0; i < n; i++) ((unsigned char*)b)[i] = (unsigned char)(i * 37 + 11); }   // fw 2.43

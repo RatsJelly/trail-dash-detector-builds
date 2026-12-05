@@ -67,7 +67,8 @@ int fit(int x, int y, const char* s, int maxW, bool inv = false) {
     return oledTextPx(x, y, b, inv);
 }
 void right(int xr, int y, const char* s, bool inv = false) { oledTextPx(xr - oledTextW(s), y, s, inv); }
-void centre(int y, const char* s, bool inv = false, int scale = 1) { oledTextPx(L + (W - L - oledTextW(s, scale)) / 2, y, s, inv, scale); }
+// 0.0.33b: never starts left of the page (a line too long for it no longer runs under the icon strip)
+void centre(int y, const char* s, bool inv = false, int scale = 1) { const int x = L + (W - L - oledTextW(s, scale)) / 2; oledTextPx(x < L ? L : x, y, s, inv, scale); }
 
 /** The title bar: the title on the left; battery, phone, mesh and page dots on the right (drawn dark on the light bar). */
 void bar(const char* title, const StatusIn* in, int page, int pages, const char* shortTitle = nullptr) {
@@ -243,8 +244,10 @@ void scanPage(const StatusIn& in) {
         else { if (in.irAgoS < 3) snprintf(a, sizeof a, "now"); else ago(a, sizeof a, (uint32_t)in.irAgoS); row(y, in.ir ? in.ir : "Remote", a, in.irAgoS < 3); }
     }
     oledHLine(L, 44, W - L, true);
-    centre(48, (in.scan & 3) == 3 ? "Hold a card to the back" : (in.scan & 1) ? "Hold a card to the back" : "Point a remote at it");
-    if ((in.scan & 3) == 3) centre(57, "or press a remote at it");
+    // 0.0.33b (owner 3:07 PM, T-Embed photo: the hint ran under the icon strip and off the edge): shorter lines that fit
+    // the page beside the strip (115 px, 19 characters)
+    centre(48, (in.scan & 1) ? "Hold a card to back" : "Point a remote here");
+    if ((in.scan & 3) == 3) centre(57, "or press a remote");
 }
 }  // namespace
 
@@ -471,13 +474,16 @@ void uiMsgOpen(const StatusIn& in, int i, int skip) {   // the whole text, four 
     centre(55, ft);
     L = 0;
 }
-void uiPairing(int secsLeft, const char* code) {   // owner 10:44 AM: pairing only while this is open
+void uiPairing(int secsLeft, const char* code, const char* id) {   // owner 10:44 AM: pairing only while this is open
     oledClear();
     TX = RAIL + 3; bar("Pair a phone", nullptr, 0, 1); TX = 2;
     if (secsLeft < 0) secsLeft = 0;
     char t[12]; snprintf(t, sizeof t, "%d:%02d", secsLeft / 60, secsLeft % 60); right(W - 2, 2, t, true);
-    centre(14, "In Trail Dash, type");
-    centre(23, "this code when asked");
+    // 0.0.33b (owner 2:51 PM: "be sure the Detector ID shows so its easy to tell which to pair with"): this detector's
+    // ID, the same one the phone shows ("Dash Detector TD-xxxx")
+    char who[24]; snprintf(who, sizeof who, "Pair %s", id && id[0] ? id : "this detector");
+    centre(14, who);
+    centre(23, "Type code when asked");
     oledHLine(0, 33, W, true);
     const char* c = code ? code : "";
     oledTextPx((W - oledTextW(c, 2)) / 2, 38, c, false, 2);

@@ -22,7 +22,7 @@ void uiPowerPage(const StatusIn& in, int sel);
 void uiControlsToast();
 void uiNoPhone(int sel = 1);   // 0.0.21b: 0 Ok, 1 Pair now
 void uiSosAsk();
-void uiPairing(int secsLeft, const char* code);
+void uiPairing(int secsLeft, const char* code, const char* id = nullptr);
 void uiNearList(const StatusIn& in, int sel);
 void uiNearDetail(const StatusIn& in, int i);
 void uiMsgList(const StatusIn& in, int sel);

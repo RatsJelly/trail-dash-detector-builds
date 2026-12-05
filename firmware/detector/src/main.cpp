@@ -46,6 +46,7 @@
 // most every 5 min. Settings: screen brightness, the detection light, known trackers, touch calibration, about.
 // Touch is calibrated on first start (three targets) and again from Settings.
 #include <Arduino.h>
+#include <esp_mac.h>   // 0.0.33b: esp_read_mac for the ID in the Bluetooth name
 #include <NimBLEDevice.h>
 #include "gfx.h"   // fw 2.3: LovyanGFX on every board (was TFT_eSPI), plus the board profile
 #include <WiFi.h>
@@ -250,7 +251,7 @@ Page page = Page::DETECT;
 // v2.1.67: screens over the three pages (the tab bar stays, except while calibrating)
 enum class Over : uint8_t { NONE, DETAIL, SETTINGS, KNOWN, CAL, LEARN, PICK, NETS, QMENU, SOSASK, PAIR };   // 0.0.17b: the menu, its SOS question, pairing   // fw 2.66: NETS (Nearby Wi-Fi)   // fw 1.3: LEARN; fw 2.2: PICK (a gauge's picker)
 Over over = Over::NONE;
-const char* FW_VERSION = "0.0.32b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
+const char* FW_VERSION = "0.0.33b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
 char dashLine[96] = "";
 uint32_t dashAt = 0;
 // v2.1.54 (owner: the detector's Dash like the phone's): DASH2 / DASH3 carry the phone Dash's own readings
@@ -3412,8 +3413,10 @@ void drawPair() {
     backHeader("Pair a phone");
     tft.setTextDatum(MC_DATUM); tft.setTextColor(TEXT, BG);
     if (pairwin::open) {
-        tft.drawString("In Trail Dash, type this", UW / 2, HEAD_H + 24, 2);
-        tft.drawString("code when your phone asks", UW / 2, HEAD_H + 42, 2);
+        // 0.0.33b (owner 2:51 PM): this detector's ID, the same one the phone shows, so the right one is picked
+        char who[40]; snprintf(who, sizeof who, "Pairing Dash Detector %s", devId);
+        tft.drawString(who, UW / 2, HEAD_H + 24, 2);
+        tft.drawString("Type this code when your phone asks", UW / 2, HEAD_H + 42, 2);
         tft.setTextColor(ACC, BG); tft.drawString(pairwin::code, UW / 2, HEAD_H + 90, UW >= 300 ? 6 : 4);
         const int sl = pairwin::secsLeft(millis()); char t[24]; snprintf(t, sizeof t, "Open for %d:%02d", sl / 60, sl % 60);
         tft.setTextColor(MUTED, BG); tft.drawString(t, UW / 2, HEAD_H + 140, 2);
@@ -4687,7 +4690,7 @@ void draw(uint32_t now) {
         case Scr::MENU: uiMenu(nav.sel, campOn, ltx::fleetPosOn()); break;
         case Scr::FORGET_ASK: uiForgetAsk(); break;   // 0.0.31b
         case Scr::SOS_ASK: uiSosAsk(); break;
-        case Scr::PAIRING: uiPairing(pairwin::secsLeft(now), pairwin::code); break;
+        case Scr::PAIRING: uiPairing(pairwin::secsLeft(now), pairwin::code, devId); break;
         case Scr::NEAR_LIST: uiNearList(in, nav.sel); break;
         case Scr::NEAR_DETAIL: uiNearDetail(in, nav.item); break;
         case Scr::MSG_LIST: uiMsgList(in, nav.sel); break;
@@ -7657,7 +7660,14 @@ void setup() {
 #if TD_HAS_GPS
     gpsSetup();   // fw 2.28
 #endif
-    NimBLEDevice::init("Dash Detector");
+    // 0.0.33b (owner 2:51 PM: "be sure the Detector ID shows" on the phone's pairing screen): Android's pairing request
+    // names the device by its Bluetooth device name, which was plain "Dash Detector". The ID comes from the Bluetooth
+    // address, which is the chip's BT MAC, so the name with the ID is known before Bluetooth starts
+    {
+        uint8_t m[6] = {0};
+        if (esp_read_mac(m, ESP_MAC_BT) == ESP_OK) { snprintf(devId, sizeof devId, "TD-%02X%02X", m[4], m[5]); snprintf(devName, sizeof devName, "Dash Detector %s", devId); }
+    }
+    NimBLEDevice::init(devName);
     // fw 2.26 (owner: "encrypt the link"): bond with LE Secure Connections; no screen or keys to compare on most boards,
     // so Just Works (the ECDH still keeps listeners out; the pairing key check (CLAIMX / AUTH) proves it's our phone)
     NimBLEDevice::setSecurityAuth(true, false, true);

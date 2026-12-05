@@ -83,7 +83,9 @@ static void menu_screens() {
     uiMenuStop(s, 0, false, true); shot("menustop"); uiMenuStop(s, 4, false, true); shot("menustop_forget"); uiForgetAsk(); shot("forget_ask"); uiPowerPage(s, 1); shot("power");
     uiMenu(0, true, false); shot("menu"); for (int i = -3; i < 9; i++) uiMenu(i, i & 1, i & 2);
     uiControlsToast(); shot("controls"); uiNoPhone(); shot("nophone"); uiSosAsk(); shot("sos");
-    uiPairing(105, "482913"); shot("pairing"); uiPairing(-5, nullptr);
+    uiPairing(105, "482913", "TD-1381"); shot("pairing"); uiPairing(-5, nullptr);
+    { StatusIn sc{}; sc.scan = 3; sc.nfcAgoS = -1; sc.irAgoS = -1; char nm[16];   // 0.0.33b: the NFC & IR page on every page index
+      for (int pg = 0; pg <= STATUS_PAGES; pg++) { uiStatus(sc, pg); snprintf(nm, sizeof nm, "scan_p%d", pg); shot(nm); } }
     uiNearList(s, 0); shot("nearlist"); uiNearList(s, 6); shot("nearlist2"); uiNearDetail(s, 0); shot("neardetail"); uiNearDetail(s, 4); shot("neardetail2");
     uiMsgList(s, 0); shot("msglist"); uiMsgOpen(s, 0, 0); shot("msgopen"); uiMsgOpen(s, 0, 4); shot("msgopen2");
     for (int i = -2; i < 12; i++) { uiNearList(s, i); uiNearDetail(s, i); uiMsgList(s, i); uiMsgOpen(s, i, i); }   // out of range: no crash
