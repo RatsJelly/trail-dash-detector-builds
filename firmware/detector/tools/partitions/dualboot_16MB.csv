@@ -1,0 +1,13 @@
+# fw 2.41 (owner: dual boot through the app, by USB or Bluetooth; no custom bootloader): Dash Detector in app0 (ota_0)
+# and full Meshtastic in "mesh" (ota_1) on a 16 MB board (Heltec V4, T-Deck Plus). The stock bootloader boots whichever
+# otadata selects: the detector's MESHBOOT selects Meshtastic; Meshtastic's own "reboot to OTA" (admin message, sent by
+# Trail Dash over Bluetooth) selects the next OTA slot, which is app0 again; the app can also erase otadata by USB.
+# A power cycle stays in whichever is running. Detector updates go by USB on this layout (both slots are taken).
+# Name,     Type, SubType, Offset,   Size
+nvs,        data, nvs,     0x9000,   0x5000
+otadata,    data, ota,     0xe000,   0x2000
+app0,       app,  ota_0,   0x10000,  0x300000
+mesh,       app,  ota_1,   0x310000, 0x300000
+spiffs,     data, spiffs,  0x610000, 0x200000
+tddlog,     data, fat,     0x810000, 0x7e0000
+coredump,   data, coredump,0xff0000, 0x10000

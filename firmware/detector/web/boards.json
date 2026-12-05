@@ -1,0 +1,228 @@
+{
+  "version": "2.5",
+  "built": "2026-11-27",
+  "families": [
+    {
+      "id": "cyd",
+      "name": "Cheap Yellow Displays (CYD)"
+    },
+    {
+      "id": "esp32",
+      "name": "Other ESP32 boards"
+    },
+    {
+      "id": "s3",
+      "name": "ESP32-S3 boards"
+    },
+    {
+      "id": "c5",
+      "name": "ESP32-C5 boards"
+    },
+    {
+      "id": "headless",
+      "name": "No screen (the phone is the screen)"
+    }
+  ],
+  "boards": [
+    {
+      "id": "cyd28_ili9341",
+      "family": "cyd",
+      "name": "2.8\" CYD · ILI9341",
+      "model": "ESP32-2432S028R, older screen",
+      "chip": "ESP32",
+      "screen": "320×240 resistive",
+      "status": "tested",
+      "available": false
+    },
+    {
+      "id": "cyd28_st7789",
+      "family": "cyd",
+      "name": "2.8\" CYD · ST7789",
+      "model": "ESP32-2432S028R, 2 USB ports",
+      "chip": "ESP32",
+      "screen": "320×240 resistive",
+      "status": "beta",
+      "available": false
+    },
+    {
+      "id": "jc2432w328c",
+      "family": "cyd",
+      "name": "DIYmalls 2.8\"",
+      "model": "JC2432W328C (capacitive)",
+      "chip": "ESP32",
+      "screen": "320×240 capacitive",
+      "status": "beta",
+      "available": false
+    },
+    {
+      "id": "fnk0103",
+      "family": "cyd",
+      "name": "3.2\" · resistive",
+      "model": "Freenove FNK0103L (3.2\" IPS)",
+      "chip": "ESP32",
+      "screen": "320×240 resistive",
+      "status": "beta",
+      "available": false
+    },
+    {
+      "id": "cyd32c",
+      "family": "cyd",
+      "name": "3.2\" · capacitive",
+      "model": "ESP32-2432S032C",
+      "chip": "ESP32",
+      "screen": "320×240 capacitive",
+      "status": "beta",
+      "available": false
+    },
+    {
+      "id": "cyd35r",
+      "family": "cyd",
+      "name": "3.5\" · resistive",
+      "model": "ESP32-3248S035R",
+      "chip": "ESP32",
+      "screen": "480×320 resistive",
+      "status": "beta",
+      "available": false
+    },
+    {
+      "id": "cyd35c",
+      "family": "cyd",
+      "name": "3.5\" · capacitive",
+      "model": "ESP32-3248S035C",
+      "chip": "ESP32",
+      "screen": "480×320 capacitive",
+      "status": "beta",
+      "available": false
+    },
+    {
+      "id": "awok24",
+      "family": "esp32",
+      "name": "AWOK 2.4\"",
+      "model": "AWOK Dual Touch (Marauder v6.1)",
+      "chip": "ESP32",
+      "screen": "320×240 resistive",
+      "status": "beta",
+      "available": false
+    },
+    {
+      "id": "phantom24",
+      "family": "esp32",
+      "name": "RL Phantom 2.4\"",
+      "model": "ESP32-2432S024R",
+      "chip": "ESP32",
+      "screen": "320×240 resistive",
+      "status": "beta",
+      "available": false
+    },
+    {
+      "id": "fnk0104",
+      "family": "s3",
+      "name": "Freenove ESP32-S3 2.8\"",
+      "model": "FNK0104B (ESP32-S3)",
+      "chip": "ESP32-S3",
+      "screen": "320×240 capacitive",
+      "status": "beta",
+      "available": false
+    },
+    {
+      "id": "fnk0104n",
+      "family": "s3",
+      "name": "Freenove ESP32-S3 3.5\"",
+      "model": "FNK0104N",
+      "chip": "ESP32-S3",
+      "screen": "480×320 capacitive",
+      "status": "planned",
+      "available": false
+    },
+    {
+      "id": "crowpanel7",
+      "family": "s3",
+      "name": "Elecrow CrowPanel 7\"",
+      "model": "CrowPanel Advance 7.0",
+      "chip": "ESP32-S3",
+      "screen": "800×480 capacitive",
+      "status": "planned",
+      "available": false
+    },
+    {
+      "id": "tdeckplus",
+      "family": "s3",
+      "name": "LilyGO T-Deck Plus",
+      "model": "ESP32-S3, keyboard + GPS",
+      "chip": "ESP32-S3",
+      "screen": "320×240 capacitive",
+      "status": "beta",
+      "available": false
+    },
+    {
+      "id": "nmcydc5",
+      "family": "c5",
+      "name": "RockBase NM-CYD-C5 2.8\"",
+      "model": "ESP32-C5, RISC-V",
+      "chip": "ESP32-C5",
+      "screen": "320×240",
+      "status": "planned",
+      "available": false
+    },
+    {
+      "id": "marauderv8",
+      "family": "c5",
+      "name": "Marauder V8",
+      "model": "ESP32-C5, GPS + battery",
+      "chip": "ESP32-C5",
+      "screen": "touch screen",
+      "status": "planned",
+      "available": false
+    },
+    {
+      "id": "headless_esp32",
+      "family": "headless",
+      "name": "Any ESP32",
+      "model": "ESP32 dev boards (WROOM/WROVER)",
+      "chip": "ESP32",
+      "screen": "none",
+      "status": "beta",
+      "available": false
+    },
+    {
+      "id": "headless_s3",
+      "family": "headless",
+      "name": "Any ESP32-S3",
+      "model": "ESP32-S3 dev boards",
+      "chip": "ESP32-S3",
+      "screen": "none",
+      "status": "beta",
+      "available": false
+    },
+    {
+      "id": "heltec_v4",
+      "family": "headless",
+      "name": "Heltec V4 (OLED)",
+      "model": "Heltec WiFi LoRa 32 V4",
+      "chip": "ESP32-S3",
+      "screen": "0.96\" OLED status",
+      "status": "tested",
+      "available": false
+    },
+    {
+      "id": "headless_c3",
+      "family": "headless",
+      "name": "Any ESP32-C3",
+      "model": "ESP32-C3 dev boards",
+      "chip": "ESP32-C3",
+      "screen": "none",
+      "status": "beta",
+      "available": false
+    },
+    {
+      "id": "headless_c5",
+      "family": "headless",
+      "name": "Any ESP32-C5",
+      "model": "ESP32-C5 dev boards (5 GHz too)",
+      "chip": "ESP32-C5",
+      "screen": "none",
+      "status": "beta",
+      "available": false
+    }
+  ]
+}

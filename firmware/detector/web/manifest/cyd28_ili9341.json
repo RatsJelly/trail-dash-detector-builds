@@ -1,0 +1,16 @@
+{
+  "name": "Trail Dash Detector (2.8\" CYD \u00b7 ILI9341)",
+  "version": "2.3",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32",
+      "parts": [
+        {
+          "path": "../firmware/cyd28_ili9341.bin",
+          "offset": 0
+        }
+      ]
+    }
+  ]
+}

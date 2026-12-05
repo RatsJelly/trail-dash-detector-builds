@@ -1,0 +1,102 @@
+# Dash Detector firmware: compile on GitHub, unsigned. Signing stays on the owner's PC (key "TrailDashOtaSigning",
+# never exportable, never in this repo or its secrets). The builds chat downloads the "detector-web-<version>"
+# artifact into the PC's TrailDashNightly\work folder, the PC signs the Bluetooth images (pc/sign-gh.bat), then it
+# is published to the web flasher.
+name: Build detector firmware
+
+on:
+  push:
+    branches: [main]
+    paths: ["firmware/detector/**"]
+  workflow_dispatch:
+    inputs:
+      boards:
+        description: 'Board ids, comma separated, or "all" (every board with "build": true)'
+        default: "heltec_v4,tembed_cc1101"
+        required: true
+
+concurrency:
+  group: detector-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ESP32_CORE: "3.3.12"       # same as the owner's PC (Arduino15 esp32:esp32 3.3.12)
+  NIMBLE: "2.5.2"            # same as the PC's Documents\Arduino\libraries\NimBLE-Arduino
+  LOVYANGFX: "1.3.0"         # same as the PC's Documents\Arduino\libraries\LovyanGFX
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      boards: ${{ steps.p.outputs.boards }}
+      list: ${{ steps.p.outputs.list }}
+      version: ${{ steps.p.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        env:
+          WANT: ${{ github.event.inputs.boards || 'heltec_v4,tembed_cc1101' }}
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, os, re
+          cfg = json.load(open("firmware/detector/tools/boards.json", encoding="utf-8-sig"))
+          ok = [b["id"] for b in cfg["boards"] if b.get("build")]
+          want = os.environ["WANT"].strip()
+          ids = ok if want == "all" else [w.strip() for w in re.split(r"[,\s]+", want) if w.strip()]
+          bad = [i for i in ids if i not in ok]
+          if bad: raise SystemExit(f"not buildable: {bad}")
+          v = re.search(r'FW_VERSION = "([^"]+)"', open("firmware/detector/src/main.cpp", encoding="utf-8").read()).group(1)
+          print("boards=" + json.dumps(ids)); print("list=" + ",".join(ids)); print("version=" + v)
+          EOF
+
+  build:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        board: ${{ fromJson(needs.plan.outputs.boards) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.arduino15
+            ~/Arduino/libraries
+          key: arduino-esp32-${{ env.ESP32_CORE }}-nimble-${{ env.NIMBLE }}-lgfx-${{ env.LOVYANGFX }}
+      - name: Core and libraries (pinned to the PC's versions)
+        run: |
+          arduino-cli config init --overwrite
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core list | grep -q "esp32:esp32 *${ESP32_CORE}" || arduino-cli core install "esp32:esp32@${ESP32_CORE}"
+          arduino-cli lib install "NimBLE-Arduino@${NIMBLE}" "LovyanGFX@${LOVYANGFX}"
+          arduino-cli core list; arduino-cli lib list
+      - name: Build ${{ matrix.board }}
+        run: python3 ci/build_board.py "${{ matrix.board }}" "out/${{ matrix.board }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: part-${{ matrix.board }}
+          path: out/${{ matrix.board }}
+          retention-days: 3
+
+  collect:
+    needs: [plan, build]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          path: parts
+      - name: One web folder (same layout as the PC build)
+        run: python3 ci/collect.py parts web "${{ needs.plan.outputs.list }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: detector-web-${{ needs.plan.outputs.version }}
+          path: web
+          retention-days: 30

@@ -1,0 +1,4 @@
+#pragma once
+#include <Arduino.h>
+struct Preferences { void begin(const char*, bool){} void end(){} size_t getString(const char*, char* v, size_t n){ if (n) v[0] = 0; return 0; } size_t putString(const char*, const char*){ return 0; } uint8_t getUChar(const char*, uint8_t d){ return d; } void putUChar(const char*, uint8_t){} uint16_t getUShort(const char*, uint16_t d){ return d; } void putUShort(const char*, uint16_t){}
+  size_t getBytes(const char*, void*, size_t){ return 0; } size_t getBytesLength(const char*){ return 0; } void putBytes(const char*, const void*, size_t){} bool remove(const char*){ return true; } uint32_t getULong(const char*, uint32_t d){ return d; } void putULong(const char*, uint32_t){} bool getBool(const char*, bool d){ return d; } bool isKey(const char*){ return false; } size_t putBool(const char*, bool){ return 1; } };
