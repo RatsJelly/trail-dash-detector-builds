@@ -3,6 +3,7 @@
 // every connection must prove it holds that key before the detector sends it anything or takes any command:
 //   detector: TDD1,auth,<32 hex nonce>,<1 if claimed>         (fresh random nonce per connection)
 //   phone:    AUTH <32 hex>   = AES-128(key, nonce), the key itself never crosses the air after the claim
+//             0.0.32b: AUTH <32 hex> <32 hex phone nonce>: the detector answers TDD1,auth,ok,<detector proof> (detProof)
 //   phone:    CLAIMX <130 hex>  only while unclaimed (or from the owner, to change keys). fw 2.26 (owner: "key
 //             exchange without sending the key"): the phone's fresh P-256 public key; the detector answers
 //             TDD1,auth,claimx,<130 hex> (its own fresh public key) and both sides take the key as the first 16 bytes
@@ -36,7 +37,14 @@ public:
      *  save. On CLAIMED from CLAIMX, [reply] gets the TDD1,auth,claimx line to send before the ok. */
     Do command(const char* c, char* reply = nullptr, size_t n = 0);
     /** May this connection get lines and send commands? (An unclaimed detector serves whoever connects.) */
-    bool allows() const { return authed_ || !claimed_; }
+    bool allows() const { return authed_ || (!claimed_ && !gate_); }
+    /** 0.0.32b (blind review Dec 5): an unclaimed detector that can show a code serves nothing (no lines, no commands)
+     *  until a link paired with that code has claimed it; only the hello and CLAIMX go through. */
+    void setGate(bool g) { gate_ = g; }
+    bool gated() const { return gate_ && !claimed_; }
+    /** 0.0.32b (blind review): the detector's own proof for the phone's nonce, so a look-alike can't fake "auth,ok".
+     *  "TDD1,auth,ok,<32 hex>" = AES-128(key, SHA-256("TDD det v1" || this connection's nonce || phone nonce)[0..16]). */
+    bool detProof(const uint8_t phone16[16], char* out, size_t n) const;
     bool claimed() const { return claimed_; }
     /** fw 2.34: a sibling detector relaying for the phone: it may receive lines, nothing more. */
     bool relay() const { return relay_; }
@@ -51,7 +59,7 @@ public:
     /** The physical reset (button held 10 s soon after power-up). */
     void clear();
 private:
-    bool claimed_ = false, authed_ = false, tried_ = false, relay_ = false, fleetSet_ = false;
+    bool claimed_ = false, authed_ = false, tried_ = false, relay_ = false, fleetSet_ = false, gate_ = false;
     uint8_t key_[16] = {0}, nonce_[16] = {0}, fleet_[16] = {0};
 };
 /** Two hex digits per byte, exactly 2 * n of them; false on anything else. */

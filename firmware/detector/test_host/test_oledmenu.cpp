@@ -36,25 +36,35 @@ int main() {
     v.key(Key::NEXT, c, 16); check(v.sel == P_POWER_OFF && v.key(Key::SELECT, c, 17) == Act::POWER_OFF, "tap: Power off");
     v.key(Key::NEXT, c, 18); check(v.stop == 0, "tap past Power off: the front page");
     { Nav b = v; b.toPage(5); b.key(Key::BACK, c, 18); check(b.stop == 4, "tap x2 on Power: Menu"); }
-    // Select on a plain page opens the menu
-    v.key(Key::SELECT, c, 19); check(v.scr == Scr::MENU && v.sel == 0, "hold 1 s on Front: the menu");
-    v.key(Key::NEXT, c, 20); check(v.key(Key::SELECT, c, 21) == Act::CAMP && v.scr == Scr::MENU, "camp watch toggles, menu stays");
+    // 0.0.31b (owner 1:00 PM): the Menu stop is the menu; Next walks its items, then on to Power; Forget phone under Pair
+    const int M = Nav::menuStop(c);
+    v.key(Key::SELECT, c, 19); check(v.scr == Scr::PAGES && v.stop == M && v.sel == M_SOS, "hold 1 s on Front: the Menu stop, SOS lit");
+    v.key(Key::NEXT, c, 20); check(v.key(Key::SELECT, c, 21) == Act::CAMP && v.stop == M && v.sel == M_CAMP, "camp watch toggles, menu stays");
     v.key(Key::NEXT, c, 22); check(v.key(Key::SELECT, c, 23) == Act::FLEET_POS, "fleet position toggles");
     v.key(Key::NEXT, c, 24); check(v.key(Key::SELECT, c, 25) == Act::PAIR_OPEN && v.scr == Scr::PAIRING, "pair a phone opens the window");
     v.key(Key::NEXT, c, 26); v.key(Key::SELECT, c, 26); check(v.scr == Scr::PAIRING, "tap or hold leave it open");
-    check(v.key(Key::BACK, c, 27) == Act::PAIR_CLOSE && v.scr == Scr::MENU && v.sel == M_PAIR, "tap x2 stops it");
-    v.key(Key::SELECT, c, 28); v.pairEnded(true); check(v.scr == Scr::PAGES && v.stop == 0, "paired: front page");
-    v.toPage(4); v.key(Key::SELECT, c, 29); check(v.scr == Scr::MENU, "menu stop: open");
+    check(v.key(Key::BACK, c, 27) == Act::PAIR_CLOSE && v.scr == Scr::PAGES && v.stop == M && v.sel == M_PAIR, "tap x2 stops it");
+    v.key(Key::SELECT, c, 28); v.pairEnded(true, c); check(v.scr == Scr::PAGES && v.stop == 0, "paired: front page");
+    { Nav b; b.scr = Scr::PAIRING; b.pairEnded(false, c); check(b.scr == Scr::PAGES && b.stop == M && b.sel == M_PAIR, "window ran out: back on Pair a phone"); }
+    v.toPage(M - 1); v.key(Key::NEXT, c, 29); check(v.scr == Scr::PAGES && v.stop == M && v.sel == M_SOS, "tap onto the Menu stop: SOS lit, no hold to open");
     for (int i = 0; i < 4; i++) v.key(Key::NEXT, c, 30);
-    check(v.scr == Scr::MENU && v.sel == M_BACK, "down to Back");
-    v.key(Key::NEXT, c, 31); check(v.scr == Scr::PAGES && v.stop == 5 && v.sel == 0, "past Back: on to Power (owner 2:54 PM)");
-    v.toPage(4); v.key(Key::SELECT, c, 32); v.key(Key::PREV, c, 32); check(v.sel == M_BACK, "knob back wraps in the menu");
-    v.key(Key::SELECT, c, 33); check(v.scr == Scr::PAGES && v.stop == 4, "Back item: the menu stop");
-    v.key(Key::SELECT, c, 34); v.key(Key::BACK, c, 34); check(v.scr == Scr::PAGES && v.stop == 4, "tap x2 in the menu: the menu stop");
+    check(v.stop == M && v.sel == M_FORGET, "down to Forget phone");
+    v.key(Key::NEXT, c, 31); check(v.scr == Scr::PAGES && v.stop == M + 1 && v.sel == 0, "past Forget phone: on to Power");
+    v.key(Key::PREV, c, 32); check(v.stop == M && v.sel == M_FORGET, "knob back from Power: Forget phone lit");
+    v.toPage(M); v.key(Key::PREV, c, 32); check(v.stop == M - 1, "knob back past SOS: the stop before");
+    v.toPage(M); v.key(Key::BACK, c, 34); check(v.scr == Scr::PAGES && v.stop == M - 1, "tap x2 on the menu: the stop before");
+    // Forget phone: asks, then "No phone paired yet"
+    { Ctx k = c; k.claimed = true; Nav f; f.toMenu(k, M_FORGET);
+      check(f.key(Key::SELECT, k, 34) == Act::NONE && f.scr == Scr::FORGET_ASK, "forget asks first");
+      f.key(Key::NEXT, k, 34); check(f.scr == Scr::PAGES && f.stop == M && f.sel == M_FORGET, "tap: keep it");
+      f.key(Key::SELECT, k, 34); check(f.key(Key::SELECT, k, 34) == Act::FORGET && f.scr == Scr::NOPHONE && f.sel == 1, "hold: forgotten, then No phone paired yet");
+      k.claimed = false; f.key(Key::SELECT, k, 34); check(f.scr == Scr::PAIRING, "Pair now from there"); }
+    { Ctx u = c; u.claimed = false; Nav b; b.toMenu(u, M_FORGET); b.key(Key::SELECT, u, 1); check(b.scr == Scr::NOPHONE, "no phone paired: straight to No phone paired yet"); }
+    { Nav b; b.scr = Scr::MENU; b.sel = M_PAIR; b.clamp(c); check(b.scr == Scr::PAGES && b.stop == M && b.sel == M_PAIR, "old menu screen maps to the Menu stop"); }
     // SOS: a question first
-    v.key(Key::SELECT, c, 35); check(v.key(Key::SELECT, c, 36) == Act::NONE && v.scr == Scr::SOS_ASK, "SOS asks");
+    v.toMenu(c, M_SOS); check(v.key(Key::SELECT, c, 36) == Act::NONE && v.scr == Scr::SOS_ASK, "SOS asks");
     v.key(Key::NEXT, c, 37); check(v.scr == Scr::SOS_ASK, "tap doesn't send or leave");
-    v.key(Key::BACK, c, 38); check(v.scr == Scr::MENU && v.sel == M_SOS, "tap x2: back to the menu");
+    v.key(Key::BACK, c, 38); check(v.scr == Scr::PAGES && v.stop == M && v.sel == M_SOS, "tap x2: back to the menu");
     v.key(Key::SELECT, c, 39); check(v.key(Key::SELECT, c, 40) == Act::SOS && v.scr == Scr::PAGES, "hold 1 s: send");
     // Nearby: into the list, two screens, detail, past the last on to LoRa
     v.toPage(1); v.key(Key::SELECT, c, 41); check(v.scr == Scr::NEAR_LIST && v.sel == 0, "Nearby: pick a find");
@@ -67,7 +77,7 @@ int main() {
     { Nav b = v; b.item = 6; b.key(Key::NEXT, c, 45); check(b.scr == Scr::PAGES && b.stop == 2, "past the last detail: on to LoRa"); }
     v.key(Key::BACK, c, 46); check(v.scr == Scr::NEAR_LIST && v.sel == 2, "back to the list on it");
     v.key(Key::BACK, c, 47); check(v.scr == Scr::PAGES && v.stop == 1, "back to the page");
-    { Ctx e = c; e.nearN = 0; Nav p; p.toPage(1); p.key(Key::SELECT, e, 1); check(p.scr == Scr::MENU, "nothing near: the menu"); }
+    { Ctx e = c; e.nearN = 0; Nav p; p.toPage(1); p.key(Key::SELECT, e, 1); check(p.scr == Scr::PAGES && p.stop == Nav::menuStop(e), "nothing near: the menu"); }
     // a find drops out while it's open
     v.key(Key::SELECT, c, 48); v.sel = 6; v.key(Key::SELECT, c, 49); { Ctx s = c; s.nearN = 3; v.clamp(s); check(v.item == 2, "stays in range"); s.nearN = 0; v.clamp(s); check(v.scr == Scr::PAGES && v.stop == 1, "none left: the page"); }
     // Messages

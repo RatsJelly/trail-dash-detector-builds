@@ -80,14 +80,14 @@ static void menu_screens() {
     s.msgText[0] = "Amazing that you can do this without cellphone service! New user here!";
     s.msgWho[1] = "Base Camp"; s.msgAgo[1] = "31m"; s.msgText[1] = "Made it to camp"; s.msgWho[2] = "Meshtastic 9f20"; s.msgAgo[2] = "1h"; s.msgText[2] = "Anyone on the summit?";
     uiStatus(s, 0); shot("front"); uiStatus(s, 1); shot("nearby"); uiStatus(s, 2); shot("lora"); uiStatus(s, 4); shot("messages");
-    uiMenuStop(s, false, true); shot("menustop"); uiPowerPage(s, 1); shot("power");
+    uiMenuStop(s, 0, false, true); shot("menustop"); uiMenuStop(s, 4, false, true); shot("menustop_forget"); uiForgetAsk(); shot("forget_ask"); uiPowerPage(s, 1); shot("power");
     uiMenu(0, true, false); shot("menu"); for (int i = -3; i < 9; i++) uiMenu(i, i & 1, i & 2);
     uiControlsToast(); shot("controls"); uiNoPhone(); shot("nophone"); uiSosAsk(); shot("sos");
     uiPairing(105, "482913"); shot("pairing"); uiPairing(-5, nullptr);
     uiNearList(s, 0); shot("nearlist"); uiNearList(s, 6); shot("nearlist2"); uiNearDetail(s, 0); shot("neardetail"); uiNearDetail(s, 4); shot("neardetail2");
     uiMsgList(s, 0); shot("msglist"); uiMsgOpen(s, 0, 0); shot("msgopen"); uiMsgOpen(s, 0, 4); shot("msgopen2");
     for (int i = -2; i < 12; i++) { uiNearList(s, i); uiNearDetail(s, i); uiMsgList(s, i); uiMsgOpen(s, i, i); }   // out of range: no crash
-    StatusIn e{}; uiNearList(e, 0); uiNearDetail(e, 0); uiMsgList(e, 0); uiMsgOpen(e, 0, 0); uiMenuStop(e, false, false); uiPowerPage(e, 0);   // all empty
+    StatusIn e{}; uiNearList(e, 0); uiNearDetail(e, 0); uiMsgList(e, 0); uiMsgOpen(e, 0, 0); uiMenuStop(e, 9, false, false, false); uiPowerPage(e, 0);   // all empty
     uiSetKnob(true); uiControlsToast(); shot("controls_knob"); uiSetKnob(false);
 }
 int main() {

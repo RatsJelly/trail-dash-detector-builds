@@ -312,8 +312,8 @@ void uiMenu(int sel, bool campOn, bool fleetPosOn) {
     oledClear();
     TX = RAIL + 3; bar("Menu", nullptr, 0, 1); TX = 2;
     char pk[16]; snprintf(pk, sizeof pk, "%s: Pick", knobUi ? "Press" : "Hold"); right(W - 2, 2, pk, true);
-    static const char* const ITEM[UI_MENU_ITEMS] = { "SOS", "Camp watch", "Fleet position", "Pair a phone", "Back" };
-    const uint16_t* const icons[UI_MENU_ITEMS] = { I_SOS, I_TENT, I_PIN, I_PHONE8, I_BACK };
+    static const char* const ITEM[UI_MENU_ITEMS] = { "SOS", "Camp watch", "Fleet position", "Pair a phone", "Forget phone" };
+    const uint16_t* const icons[UI_MENU_ITEMS] = { I_SOS, I_TENT, I_PIN, I_PHONE8, I_PHONE8 };
     if (sel < 0 || sel >= UI_MENU_ITEMS) sel = 0;
     rail(icons, UI_MENU_ITEMS, sel, true);
     L = RAIL + 1;
@@ -326,21 +326,35 @@ void uiMenu(int sel, bool campOn, bool fleetPosOn) {
     }
     L = 0;
 }
-void uiMenuStop(const StatusIn& in, bool campOn, bool fleetPosOn) {
+// 0.0.31b (owner 1:00 PM: "remove the hold 1 second to open and have the next button just cycle through those items
+// until the next screen. Instead of hold 1s to open, put a forget phone under the pair a phone"): the Menu stop is the
+// menu: Tap lights the next item (past Forget phone: the Power stop), Hold picks it; the lit line says how
+void uiMenuStop(const StatusIn& in, int sel, bool campOn, bool fleetPosOn, bool claimed) {
     oledClear();
     stripBar("Menu", &in);
     pageRail(in, stopCount(in) - 2);
     L = RAIL + 1;
-    static const char* const ITEM[4] = { "SOS", "Camp watch", "Fleet position", "Pair a phone" };
-    for (int i = 0; i < 4; i++) {
+    static const char* const ITEM[UI_MENU_ITEMS] = { "SOS", "Camp watch", "Fleet position", "Pair a phone", "Forget phone" };
+    if (sel < 0 || sel >= UI_MENU_ITEMS) sel = 0;
+    const char* pick = knobUi ? "Press" : "Hold";
+    for (int i = 0; i < UI_MENU_ITEMS; i++) {
         const int y = BAR + 2 + i * 10;
-        const char* v = i == 1 ? (campOn ? "On" : "Off") : i == 2 ? (fleetPosOn ? "On" : "Off") : ">";
-        fit(L + 2, y, ITEM[i], W - L - oledTextW(v) - 8);
-        right(W - 2, y, v);
+        const char* v = i == 1 ? (campOn ? "On" : "Off") : i == 2 ? (fleetPosOn ? "On" : "Off") : i == 4 && !claimed ? "None" : i == sel ? pick : ">";
+        if (i == sel) oledFill(L, y - 1, W - L, 10);
+        fit(L + 2, y, ITEM[i], W - L - oledTextW(v) - 8, i == sel);
+        right(W - 2, y, v, i == sel);
     }
-    oledFill(L, 54, W - L, 10);
-    char o[16]; snprintf(o, sizeof o, "%s: Open", SEL()); centre(55, o, true);   // owner 10:44 AM: "Tap x2: Open"
     L = 0;
+}
+void uiForgetAsk() {   // 0.0.31b: forgetting can't be undone from here, so it asks once
+    oledClear();
+    TX = RAIL + 3; bar("Forget phone", nullptr, 0, 1); TX = 2;
+    centre(15, "Forget this phone?");
+    centre(25, "Pair again to use it");
+    oledHLine(0, 37, W, true);
+    char sd[16]; snprintf(sd, sizeof sd, "%s: Forget", knobUi ? "Press" : "Hold");   // fits the line (no "1 s")
+    oledFill(4, 41, W - 8, 10); centre(42, sd, true);
+    char bk[20]; snprintf(bk, sizeof bk, "%s: keep it", knobUi ? "Turn" : "Tap"); centre(54, bk);
 }
 void uiPowerPage(const StatusIn& in, int sel) {   // owner 2:53 PM: Screen off moved here (the 3 s hold is gone)
     oledClear();

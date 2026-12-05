@@ -13,10 +13,11 @@ void uiNotice(const char* title, const char* l1, const char* l2 = nullptr, const
 int uiBattPct(uint32_t mV);                                       // a single-cell LiPo's charge (the app's table; -1 under 2.5 V)
 // 0.0.17b (owner, Dec 4 10:19-10:57 AM): the one-button menu (core/oledmenu.h says where it is). A strip of icons
 // down the left: Front, Nearby, LoRa, [Messages], [Scan], Menu, Power.
-constexpr int UI_MENU_ITEMS = 5;   // SOS, Camp watch, Fleet position, Pair a phone, Back
+constexpr int UI_MENU_ITEMS = 5;   // SOS, Camp watch, Fleet position, Pair a phone, Forget phone (0.0.31b)
 void uiSetKnob(bool knob);                                         // a knob board: "Press" selects, "Turn" moves
 void uiMenu(int sel, bool campOn, bool fleetPosOn);
-void uiMenuStop(const StatusIn& in, bool campOn, bool fleetPosOn);
+void uiMenuStop(const StatusIn& in, int sel, bool campOn, bool fleetPosOn, bool claimed = true);   // 0.0.31b: the menu itself
+void uiForgetAsk();   // 0.0.31b
 void uiPowerPage(const StatusIn& in, int sel);
 void uiControlsToast();
 void uiNoPhone(int sel = 1);   // 0.0.21b: 0 Ok, 1 Pair now

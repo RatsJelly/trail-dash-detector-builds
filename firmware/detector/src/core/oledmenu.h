@@ -11,12 +11,15 @@
 namespace omenu {
 
 enum class Key : uint8_t { NEXT, PREV, SELECT, BACK };
-enum class Scr : uint8_t { CONTROLS, NOPHONE, PAGES, MENU, SOS_ASK, PAIRING, NEAR_LIST, NEAR_DETAIL, MSG_LIST, MSG_OPEN };
+enum class Scr : uint8_t { CONTROLS, NOPHONE, PAGES, MENU, SOS_ASK, PAIRING, NEAR_LIST, NEAR_DETAIL, MSG_LIST, MSG_OPEN, FORGET_ASK };
 /** What the detector must do after a key (the screen itself changes in Nav). */
-enum class Act : uint8_t { NONE, SOS, CAMP, FLEET_POS, PAIR_OPEN, PAIR_CLOSE, POWER_OFF, RESTART, SCREEN_OFF };
+enum class Act : uint8_t { NONE, SOS, CAMP, FLEET_POS, PAIR_OPEN, PAIR_CLOSE, POWER_OFF, RESTART, SCREEN_OFF, FORGET };
 
-constexpr int MENU_ITEMS = 5;   // SOS, Camp watch, Fleet position, Pair a phone, Back (owner 10:33-10:44 AM)
-enum MenuItem : uint8_t { M_SOS, M_CAMP, M_FLEETPOS, M_PAIR, M_BACK };
+// 0.0.31b (owner Dec 5 1:00 PM: "for the menu, remove the hold 1 second to open and have the next button just cycle
+// through those items until the next screen. Instead of hold 1s to open, put a forget phone under the pair a phone"):
+// the Menu stop is the menu itself; Back is gone (Tap x2 is Back)
+constexpr int MENU_ITEMS = 5;   // SOS, Camp watch, Fleet position, Pair a phone, Forget phone
+enum MenuItem : uint8_t { M_SOS, M_CAMP, M_FLEETPOS, M_PAIR, M_FORGET };
 constexpr int NEAR_MAX = 10;    // two screens of five (owner 10:51 AM)
 constexpr int NEAR_PER = 5;
 constexpr int MSG_MAX = 8;
@@ -79,12 +82,15 @@ struct Nav {
             if (sel >= c.msgN) sel = c.msgN - 1;
             if (item >= c.msgN) { item = c.msgN - 1; skip = 0; }
         }
-        if (scr == Scr::MENU && (sel < 0 || sel >= MENU_ITEMS)) sel = 0;
+        if (scr == Scr::MENU) { scr = Scr::PAGES; stop = menuStop(c); }   // 0.0.31b: the menu is the Menu stop now
+        if (scr == Scr::PAGES && stop == menuStop(c) && (sel < 0 || sel >= MENU_ITEMS)) sel = 0;
     }
     /** Power-on boxes done: the pages (or "No phone paired" first). */
     void boxesDone(const Ctx& c) { if (scr == Scr::CONTROLS && !c.claimed) { scr = Scr::NOPHONE; sel = 1; } else toPage(0); }   // 0.0.21b: Pair now lit
     /** A phone paired, or the window ran out, while "Pair a phone" was up. */
-    void pairEnded(bool paired) { if (scr == Scr::PAIRING) { if (paired) toPage(0); else { scr = Scr::MENU; sel = M_PAIR; } } }
+    void pairEnded(bool paired, const Ctx& c) { if (scr == Scr::PAIRING) { if (paired) toPage(0); else toMenu(c, M_PAIR); } }
+    /** 0.0.31b: the Menu stop with [item] lit. */
+    void toMenu(const Ctx& c, int item) { toPage(menuStop(c)); sel = item; }
     /** Nothing pressed for 2 min: a list, the menu or a question goes back to the front page. */
     void idle(uint32_t now) {
         if (now - keyAt < 120000) return;
@@ -111,34 +117,41 @@ struct Nav {
             case Scr::PAGES:
                 if (stop == powerStop(c)) {   // Screen off / Restart / Power off: Next walks them, then on to the front page
                     if (k == Key::NEXT) { if (sel < POWER_ITEMS - 1) sel++; else toPage(0); return Act::NONE; }
-                    if (k == Key::PREV) { if (sel > 0) sel--; else toPage(n - 2); return Act::NONE; }
+                    if (k == Key::PREV) { if (sel > 0) sel--; else toMenu(c, MENU_ITEMS - 1); return Act::NONE; }   // 0.0.31b: onto Forget phone
                     if (k == Key::SELECT) return sel == P_SCREEN_OFF ? Act::SCREEN_OFF : sel == P_RESTART ? Act::RESTART : Act::POWER_OFF;
                     toPage(n - 2); return Act::NONE;   // Back
                 }
+                if (stop == menuStop(c)) {   // 0.0.31b: Next walks the menu's items, then on to the Power stop
+                    if (k == Key::NEXT) { if (sel < MENU_ITEMS - 1) sel++; else toPage(powerStop(c)); return Act::NONE; }
+                    if (k == Key::PREV) { if (sel > 0) sel--; else toPage(stop - 1); return Act::NONE; }
+                    if (k == Key::BACK) { toPage(stop - 1); return Act::NONE; }
+                    switch (sel) {
+                        case M_SOS: scr = Scr::SOS_ASK; return Act::NONE;
+                        case M_CAMP: return Act::CAMP;
+                        case M_FLEETPOS: return Act::FLEET_POS;
+                        case M_PAIR: scr = Scr::PAIRING; return Act::PAIR_OPEN;
+                        default:   // Forget phone: asks first; with no phone paired, the "No phone paired yet" screen
+                            if (c.claimed) scr = Scr::FORGET_ASK; else { scr = Scr::NOPHONE; sel = 1; }
+                            return Act::NONE;
+                    }
+                }
                 if (k == Key::NEXT) { toPage((stop + 1) % n); return Act::NONE; }
-                if (k == Key::PREV) { toPage((stop + n - 1) % n); if (stop == powerStop(c)) sel = POWER_ITEMS - 1; return Act::NONE; }
+                if (k == Key::PREV) { toPage((stop + n - 1) % n); if (stop == powerStop(c)) sel = POWER_ITEMS - 1; else if (stop == menuStop(c)) sel = MENU_ITEMS - 1; return Act::NONE; }
                 if (k == Key::BACK) { if (stop > 0) toPage(stop - 1); return Act::NONE; }
-                // Select: into the list on Nearby and Messages (owner 10:36, 10:51 AM); the menu anywhere else
+                // Select: into the list on Nearby and Messages (owner 10:36, 10:51 AM); the Menu stop anywhere else
                 if (isNear(stop, c) && c.nearN > 0) { scr = Scr::NEAR_LIST; sel = 0; return Act::NONE; }
                 if (isMsgs(stop, c) && c.msgN > 0) { scr = Scr::MSG_LIST; sel = 0; return Act::NONE; }
-                scr = Scr::MENU; sel = 0; return Act::NONE;
-            case Scr::MENU:
-                if (k == Key::NEXT) { if (sel < MENU_ITEMS - 1) sel++; else toPage(powerStop(c)); return Act::NONE; }
-                if (k == Key::PREV) { sel = (sel + MENU_ITEMS - 1) % MENU_ITEMS; return Act::NONE; }
-                if (k == Key::BACK) { toPage(menuStop(c)); return Act::NONE; }
-                switch (sel) {
-                    case M_SOS: scr = Scr::SOS_ASK; return Act::NONE;
-                    case M_CAMP: return Act::CAMP;
-                    case M_FLEETPOS: return Act::FLEET_POS;
-                    case M_PAIR: scr = Scr::PAIRING; return Act::PAIR_OPEN;
-                    default: toPage(menuStop(c)); return Act::NONE;
-                }
+                toMenu(c, M_SOS); return Act::NONE;
+            case Scr::MENU: toMenu(c, sel); return Act::NONE;   // (clamp moves it to the Menu stop)
+            case Scr::FORGET_ASK:   // 0.0.31b: Hold: forget, then "No phone paired yet"; Tap or Tap x2: keep it
+                if (k == Key::SELECT) { scr = Scr::NOPHONE; sel = 1; return Act::FORGET; }
+                toMenu(c, M_FORGET); return Act::NONE;
             case Scr::SOS_ASK:   // owner 10:33 AM: "Send SOS with your exact location?" Hold 1 s: Send, Tap x2: back
                 if (k == Key::SELECT) { toPage(0); return Act::SOS; }
-                if (k == Key::BACK) { scr = Scr::MENU; sel = M_SOS; }
+                if (k == Key::BACK) toMenu(c, M_SOS);
                 return Act::NONE;
             case Scr::PAIRING:   // Tap x2: stop
-                if (k == Key::BACK) { scr = Scr::MENU; sel = M_PAIR; return Act::PAIR_CLOSE; }
+                if (k == Key::BACK) { toMenu(c, M_PAIR); return Act::PAIR_CLOSE; }
                 return Act::NONE;
             case Scr::NEAR_LIST: {
                 const int s0 = stopOf(1);

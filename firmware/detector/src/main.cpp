@@ -250,7 +250,7 @@ Page page = Page::DETECT;
 // v2.1.67: screens over the three pages (the tab bar stays, except while calibrating)
 enum class Over : uint8_t { NONE, DETAIL, SETTINGS, KNOWN, CAL, LEARN, PICK, NETS, QMENU, SOSASK, PAIR };   // 0.0.17b: the menu, its SOS question, pairing   // fw 2.66: NETS (Nearby Wi-Fi)   // fw 1.3: LEARN; fw 2.2: PICK (a gauge's picker)
 Over over = Over::NONE;
-const char* FW_VERSION = "0.0.30b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
+const char* FW_VERSION = "0.0.32b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
 char dashLine[96] = "";
 uint32_t dashAt = 0;
 // v2.1.54 (owner: the detector's Dash like the phone's): DASH2 / DASH3 carry the phone Dash's own readings
@@ -862,6 +862,7 @@ void advStart(bool fast) {
 volatile bool linkMitm = false;
 namespace pairwin {
 bool open = false, paired = false; uint32_t until = 0; char code[8] = ""; volatile bool authed = false;
+uint8_t fails = 0;   // 0.0.32b: pairing tries without the code while the window is open
 bool gated() {
 #if TD_HAS_OLED && !TD_HAS_DISPLAY
     return oledPresent();
@@ -869,6 +870,16 @@ bool gated() {
     return false;
 #endif
 }
+}
+namespace pairwin { void rotate(); void failed(); }
+/** 0.0.32b (blind review Dec 5): an unclaimed detector that can show a code takes a claim, and serves anything at all,
+ *  only over a link paired with that code (OwnerLock::setGate). A board with no screen can't show one. */
+bool needsCode() {
+#if TD_HAS_DISPLAY
+    return true;
+#else
+    return pairwin::gated();
+#endif
 }
 /** fw 2.40: still advertising while the owner's phone is on, so a guest can join (claimed detectors only). */
 bool slotFree() { return (!connected || (TD_TWO_PHONES && owner.claimed() && gslot::h == 0xFFFF)) && (!pairwin::gated() || owner.claimed() || pairwin::open); }
@@ -900,7 +911,7 @@ void add(uint32_t now, const NimBLEAddress& who = cur) {   // fw 2.40: the guest
  *  and 0.0.14b, cb=connect): a connection, its encryption and its end are no longer handled in the Bluetooth task, where
  *  they changed the link state while loop() was using it. The callbacks only queue them; loop() handles them in order
  *  (linkTick), so the link state is changed by one task. */
-struct LinkEv { uint8_t type; uint16_t h; NimBLEAddress addr; uint8_t id[6]; bool enc; };
+struct LinkEv { uint8_t type; uint16_t h; NimBLEAddress addr; uint8_t id[6]; bool enc; bool mitm; };
 enum : uint8_t { LE_CONNECT = 1, LE_AUTH = 2, LE_DISCONNECT = 3 };
 QueueHandle_t linkQ = nullptr;
 volatile uint32_t linkQLost = 0;
@@ -949,12 +960,13 @@ void linkConnect(NimBLEServer* s, const LinkEv& c) {
     CRUMB("lc.block");
     if (owner.claimed() && strikes::blocked(c.addr, millis())) { s->disconnect(c.h); return; }   // fw 2.25
     CRUMB("lc.main");
-    strikes::cur = c.addr; connGen++; linkSecure = false;
+    strikes::cur = c.addr; connGen++; linkSecure = false; linkMitm = false;
     memcpy(mainId, c.id, 6);   // 0.0.7b: who holds the main link (for ownerReturning)
     connHandle = c.h; connected = true; redraw = true; sosRedraw = true;
     {   // fw 2.18: a fresh challenge for this connection; until it's answered the phone gets nothing
         uint8_t n[16]; for (int i = 0; i < 16; i += 4) { const uint32_t r = rnd32(); memcpy(n + i, &r, 4); }
-        CRUMB("lc.onconn"); owner.onConnect(n);
+        CRUMB("lc.onconn"); owner.onConnect(n); owner.setGate(needsCode());   // 0.0.32b
+        pairwin::rotate();   // 0.0.32b (blind review): a fresh code for each pairing attempt
         // fw 2.26: the challenge (and its 6 s) once the link is encrypted (onAuthenticationComplete)
         authHelloAt = 0; authDeadline = 0; secureDeadline = (millis() + 30000) | 1;
     }
@@ -988,7 +1000,7 @@ void linkAuth(const LinkEv& c) {   // fw 2.26
             gslot::drop = false; gslot::s = Guests::Session();
             strikes::cur = a; connGen++; memcpy(mainId, c.id, 6); connHandle = c.h; connected = true; redraw = true; sosRedraw = true;
             uint8_t n[16]; for (int i = 0; i < 16; i += 4) { const uint32_t r = rnd32(); memcpy(n + i, &r, 4); }
-            owner.onConnect(n);
+            owner.onConnect(n); linkMitm = c.mitm; owner.setGate(needsCode() && !linkMitm);   // 0.0.32b
             linkSecure = true;
             const uint32_t t = millis(); authHelloAt = (t + 300) | 1; authDeadline = (t + 6000) | 1;
             picksDueAt = t + 1500; if (!picksDueAt) picksDueAt = 1;
@@ -1006,7 +1018,11 @@ void linkAuth(const LinkEv& c) {   // fw 2.26
         return;
     }
     if (!connected || c.h != connHandle) return;
+    // 0.0.32b (blind review): a pairing while the code is shown that didn't use the code is a failed try: new code, and
+    // the window closes after 3
+    if (pairwin::open && (!c.enc || !c.mitm)) pairwin::failed();
     if (!c.enc) return;   // not encrypted: secureDeadline drops it
+    linkMitm = c.mitm; owner.setGate(needsCode() && !linkMitm);   // 0.0.32b: per main link
     { bool any = false; for (int i = 0; i < 6; i++) if (c.id[i]) { any = true; break; } if (any) memcpy(mainId, c.id, 6); }   // 0.0.20b: the resolved identity
     linkSecure = true; secureDeadline = 0;
     const uint32_t t = millis(); authHelloAt = (t + 300) | 1; authDeadline = (t + 6000) | 1;   // fw 2.25: 6 s (was 15)
@@ -1020,7 +1036,7 @@ void linkDisconnect(const LinkEv& c) {
         gslot::drop = false; gslot::s = Guests::Session(); redraw = true; advKick = true; return;
     }
     if (connected && c.h != connHandle) return;   // fw 2.18: the second phone we turned away
-    connected = false; connHandle = 0xFFFF; redraw = true; connGen++; linkSecure = false; secureDeadline = 0;
+    connected = false; connHandle = 0xFFFF; redraw = true; connGen++; linkSecure = false; secureDeadline = 0; linkMitm = false;
     owner.onDisconnect(); authHelloAt = 0; authDeadline = 0; dropLink = false;
     if (ota.running()) { ota.cancel(); NimBLEDevice::getScan()->start(0, false, false); }   // fw 2.20: a half update is thrown away
     // fw 2.32 (owner): camp watch keeps running while the phone is away (it was off until the phone came back);
@@ -1037,14 +1053,13 @@ class ServerCb : public NimBLEServerCallbacks {
     }
     void onAuthenticationComplete(NimBLEConnInfo& c) override {
         crumbs::put(crumbRtc.cb, "secured");
-        LinkEv e{}; e.type = LE_AUTH; e.h = c.getConnHandle(); e.enc = c.isEncrypted(); memcpy(e.id, c.getIdAddress().getVal(), 6); linkPost(e);
+        LinkEv e{}; e.type = LE_AUTH; e.h = c.getConnHandle(); e.enc = c.isEncrypted(); e.mitm = c.isAuthenticated(); memcpy(e.id, c.getIdAddress().getVal(), 6); linkPost(e);
         if (pairwin::open && c.isAuthenticated()) pairwin::authed = true;   // 0.0.17b: paired with the screen's code
-        if (c.isAuthenticated()) linkMitm = true;   // 0.0.27b: this link was paired with the on-screen code
+        // 0.0.32b (blind review 7a): linkMitm is set for the main link only, in linkAuth (it was one flag any link changed)
         crumbs::put(crumbRtc.cb, "secured.ok");   // 0.0.25b
     }
     void onDisconnect(NimBLEServer*, NimBLEConnInfo& c, int) override {
         crumbs::put(crumbRtc.cb, "disconnect");
-        linkMitm = false;   // 0.0.27b
         LinkEv e{}; e.type = LE_DISCONNECT; e.h = c.getConnHandle(); linkPost(e);
         crumbs::put(crumbRtc.cb, "disconnect.ok");   // 0.0.25b
     }
@@ -1056,7 +1071,7 @@ void start(uint32_t now) {
     NimBLEDevice::setSecurityPasskey((uint32_t)strtoul(code, nullptr, 10));
     NimBLEDevice::setSecurityIOCap(BLE_HS_IO_DISPLAY_ONLY);
     NimBLEDevice::setSecurityAuth(true, true, true);
-    open = true; authed = false; paired = false; until = (now + 120000) | 1; advKick = true;
+    open = true; authed = false; paired = false; fails = 0; until = (now + 120000) | 1; advKick = true;
     histAdd("TDD1,pair,open,button");
 }
 void stop(const char* why) {
@@ -1068,6 +1083,20 @@ void stop(const char* why) {
     char l[40]; snprintf(l, sizeof l, "TDD1,pair,closed,%s", why); histAdd(l);
 }
 int secsLeft(uint32_t now) { return open ? (int)((int32_t)(until - now) / 1000) : 0; }
+/** 0.0.32b (blind review Dec 5): a passkey reused across tries can be worked out a bit at a time, so each pairing try
+ *  gets a fresh code (the screen shows the new one). */
+void rotate() {
+    if (!open) return;
+    snprintf(code, sizeof code, "%06lu", (unsigned long)(rnd32() % 1000000UL));
+    NimBLEDevice::setSecurityPasskey((uint32_t)strtoul(code, nullptr, 10));
+    redraw = true;
+}
+/** A pairing try that didn't use the code: new code; the window closes after 3. */
+void failed() {
+    if (!open) return;
+    if (++fails >= 3) { fails = 0; stop("tries"); return; }
+    rotate();
+}
 }
 /** 0.0.15b: the queued connections, encryptions and ends, in order, on loop()'s task. */
 void linkTick() {
@@ -2042,6 +2071,9 @@ void menuDo(omenu::Act a, uint32_t now) {
         case omenu::Act::POWER_OFF: btnDo(BtnDo::POWER_OFF, now); break;
         case omenu::Act::RESTART: btnDo(BtnDo::RESTART, now); break;
         case omenu::Act::SCREEN_OFF: btnDo(BtnDo::SCREEN_OFF, now); break;   // 0.0.19b (owner 2:53 PM): on the Power stop
+        // 0.0.31b (owner 1:00 PM: "put a forget phone under the pair a phone. once a phone has been forgotten, a new No
+        // phone paired yet screen should pop up"): the menu now shows "No phone paired yet" next (Nav did that)
+        case omenu::Act::FORGET: btnDo(BtnDo::FORGET_PHONE, now); break;
         default: break;
     }
 }
@@ -4641,7 +4673,7 @@ void button(TapKey::Ev e, bool early, uint32_t now) {
     key(e == TapKey::NEXT ? omenu::Key::NEXT : e == TapKey::SELECT ? omenu::Key::SELECT : omenu::Key::BACK, now);
 }
 void draw(uint32_t now) {
-    if (!pairwin::open && nav.scr == omenu::Scr::PAIRING) nav.pairEnded(pairwin::paired);   // ended by pairTick
+    if (!pairwin::open && nav.scr == omenu::Scr::PAIRING) nav.pairEnded(pairwin::paired, ctxOf(statusInput(now)));   // ended by pairTick
     const StatusIn in = statusInput(now);
     const omenu::Ctx c = ctxOf(in);
     if (oledPage != lastPage && nav.scr == omenu::Scr::PAGES && oledPage >= 0 && oledPage < c.pages) nav.toPage(omenu::Nav::stopOf(oledPage));
@@ -4653,6 +4685,7 @@ void draw(uint32_t now) {
         case Scr::CONTROLS: uiControlsToast(); break;
         case Scr::NOPHONE: uiNoPhone(nav.sel); break;
         case Scr::MENU: uiMenu(nav.sel, campOn, ltx::fleetPosOn()); break;
+        case Scr::FORGET_ASK: uiForgetAsk(); break;   // 0.0.31b
         case Scr::SOS_ASK: uiSosAsk(); break;
         case Scr::PAIRING: uiPairing(pairwin::secsLeft(now), pairwin::code); break;
         case Scr::NEAR_LIST: uiNearList(in, nav.sel); break;
@@ -4660,7 +4693,7 @@ void draw(uint32_t now) {
         case Scr::MSG_LIST: uiMsgList(in, nav.sel); break;
         case Scr::MSG_OPEN: uiMsgOpen(in, nav.item, nav.skip); break;
         default:
-            if (nav.stop == omenu::Nav::menuStop(c)) uiMenuStop(in, campOn, ltx::fleetPosOn());
+            if (nav.stop == omenu::Nav::menuStop(c)) uiMenuStop(in, nav.sel, campOn, ltx::fleetPosOn(), c.claimed);
             else if (nav.stop == omenu::Nav::powerStop(c)) uiPowerPage(in, nav.sel);
             else uiStatus(in, pg);
             break;
@@ -7049,6 +7082,14 @@ void guestCommand(const char* c) {
     Guests::Session& s = gslot::s; const uint16_t h = gslot::h;
     if (!s.authed) {
         if (strncmp(c, "AUTH ", 5) == 0 || strncmp(c, "CLAIMX ", 7) == 0) { guestDrop("TDD1,auth,busy"); return; }   // the owner, while a join holds the slot: try again
+        // 0.0.32b (blind review Dec 5): join requests are limited across all addresses (3 per 10 minutes), so a stranger
+        // changing addresses can't keep sending the owner Allow prompts
+        if (strncmp(c, "GJOINX ", 7) == 0) {
+            static uint32_t joins[3] = {0, 0, 0}; const uint32_t now = millis(); int k = -1;
+            for (int i = 0; i < 3; i++) if (!joins[i] || now - joins[i] >= 600000UL) { k = i; break; }
+            if (k < 0) { guestDrop("TDD1,auth,busy"); strikes::add(now, gslot::addr); return; }
+            joins[k] = now | 1;
+        }
         char ax[160];
         switch (guests.command(s, c, rnd32() | 1, millis(), ax, sizeof ax)) {
             case Guests::Do::OK: gslot::deadline = 0; guestUp(); return;
@@ -7108,12 +7149,7 @@ void phoneCommand(const char* c) {
     // 0.0.27b: the first claim needs the on-screen code (Menu > Pair a phone) on boards with a screen; a board with no
     // screen can't show one, so it claims as before
     if (strncmp(c, "CLAIMX ", 7) == 0 && !owner.claimed() && !linkMitm) {
-#if TD_HAS_DISPLAY
-        const bool canShow = true;
-#else
-        const bool canShow = pairwin::gated();
-#endif
-        if (canShow) { sendToPhone("TDD1,auth,needpair"); histAdd("TDD1,auth,needpair"); return; }
+        if (needsCode()) { sendToPhone("TDD1,auth,needpair"); histAdd("TDD1,auth,needpair"); return; }
     }
     char ax[160];   // fw 2.26: CLAIMX's answer (the detector's public key)
     switch (owner.command(c, ax, sizeof ax)) {
@@ -7144,7 +7180,12 @@ void phoneCommand(const char* c) {
             if (strcmp(c, "MESHBOOT") == 0) { sendToPhone("TDD1,meshboot,error,removed"); return; }   // fw 2.81 (owner: drop dual boot; Meshtastic is built in)
             command(c);
             return;
-        case OwnerLock::Do::OK: sendToPhone("TDD1,auth,ok"); authDeadline = 0; picksDueAt = 0; boardLine(true);   // fw 2.20
+        case OwnerLock::Do::OK: {
+            // 0.0.32b (blind review Dec 5): a phone that sends its own nonce gets the detector's proof back, so a look-alike
+            // that only says "ok" is caught by the app
+            uint8_t pn[16]; char ok[64] = "TDD1,auth,ok";
+            if (strncmp(c, "AUTH ", 5) == 0 && strlen(c) >= 5 + 32 + 1 + 32 && c[5 + 32] == ' ' && hexBytes(c + 5 + 33, pn, 16)) owner.detProof(pn, ok, sizeof ok);
+            sendToPhone(ok); authDeadline = 0; picksDueAt = 0; boardLine(true); }   // fw 2.20
             guestAsk();   // fw 2.40: a guest waiting to join
 #if TD_HAS_MESH
             meshHelloAt = (millis() + 300) | 1;   // what it missed while unproven

@@ -39,6 +39,18 @@ bool OwnerLock::fleetProof(const uint8_t nonce16[16], char* out, size_t n) const
     return true;
 }
 
+bool OwnerLock::detProof(const uint8_t phone16[16], char* out, size_t n) const {
+    if (!claimed_ || !authed_ || n < 14 + 33) return false;
+    static const char TAG[] = "TDD det v1";
+    Sha256 h; h.reset(); h.update((const uint8_t*)TAG, sizeof TAG - 1); h.update(nonce_, 16); h.update(phone16, 16);
+    uint8_t d[32], p[16]; h.finish(d);
+    Lora::aes128Encrypt(key_, d, p);
+    int at = snprintf(out, n, "TDD1,auth,ok,");
+    for (int i = 0; i < 16; i++) at += snprintf(out + at, n - at, "%02x", p[i]);
+    memset(d, 0, sizeof d);
+    return true;
+}
+
 void OwnerLock::hello(char* out, size_t n) const {
     char hx[33]; for (int i = 0; i < 16; i++) snprintf(hx + 2 * i, 3, "%02x", nonce_[i]);
     snprintf(out, n, "TDD1,auth,%s,%d", hx, claimed_ ? 1 : 0);
@@ -47,7 +59,7 @@ void OwnerLock::hello(char* out, size_t n) const {
 OwnerLock::Do OwnerLock::command(const char* c, char* reply, size_t n) {
     if (reply && n) reply[0] = 0;
     if (strncmp(c, "AUTH ", 5) == 0) {
-        if (!claimed_) return Do::OK;   // nothing to prove
+        if (!claimed_) return gate_ ? Do::NOT_MINE : Do::OK;   // nothing to prove (0.0.32b: unless the code is needed first)
         if (authed_) return Do::OK;
         if (tried_) return Do::DENIED;   // one try per connection
         tried_ = true;

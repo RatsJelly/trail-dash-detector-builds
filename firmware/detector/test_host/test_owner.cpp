@@ -96,6 +96,24 @@ int main() {
         check(d.command(fa) == OwnerLock::Do::DENIED, "fleet: a replayed proof is denied");
         d.clear(); check(!d.hasFleet(), "fleet: the button reset clears it");
     }
+    {   // 0.0.32b (blind review Dec 5): the detector proves itself back, and a gated unclaimed detector serves nothing
+        const uint8_t k[16] = {1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16}; uint8_t n2[16], pn[16], pr[16];
+        for (int i = 0; i < 16; i++) { n2[i] = (uint8_t)(0x30 + i); pn[i] = (uint8_t)(0x70 + i); }
+        OwnerLock d; d.begin(k); d.onConnect(n2);
+        char out[80]; check(!d.detProof(pn, out, sizeof out), "detProof: nothing before the phone has proven itself");
+        Lora::aes128Encrypt(k, n2, pr); char ph[33]; hex(pr, ph); char pnh[33]; hex(pn, pnh);
+        char c2[120]; snprintf(c2, sizeof c2, "AUTH %s %s", ph, pnh);
+        check(d.command(c2) == OwnerLock::Do::OK, "AUTH with a phone nonce still proves the phone");
+        check(d.detProof(pn, out, sizeof out) && strncmp(out, "TDD1,auth,ok,", 13) == 0 && strlen(out) == 13 + 32, "detProof line");
+        Sha256 h; h.reset(); h.update((const uint8_t*)"TDD det v1", 10); h.update(n2, 16); h.update(pn, 16);
+        uint8_t dd[32], want[16]; h.finish(dd); Lora::aes128Encrypt(k, dd, want); char wh[33]; hex(want, wh);
+        check(strcmp(out + 13, wh) == 0, "detProof = AES(key, SHA-256(tag || nonce || phone nonce))");
+        check(strcmp(out + 13, ph) != 0, "detProof is not the phone's own proof reflected");
+        OwnerLock g; g.begin(nullptr); g.onConnect(n2); g.setGate(true);
+        check(!g.allows() && g.gated(), "gated unclaimed detector: no lines, no commands");
+        check(g.command("AUTH 00000000000000000000000000000000") == OwnerLock::Do::NOT_MINE, "gated: AUTH on an unclaimed detector isn't an ok");
+        g.setGate(false); check(g.allows(), "gate lifted (code-paired link): serves as before");
+    }
     printf("owner tests: %d passed, %d failed\n", pass, fail);
     return fail ? 1 : 0;
 }
