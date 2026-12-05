@@ -1,0 +1,28 @@
+{
+  "name": "Dash Detector (T-Beam 1W)",
+  "version": "0.0.29b",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [
+        {
+          "path": "../firmware/tbeam_1w.bin",
+          "offset": 0
+        }
+      ]
+    }
+  ],
+  "board": "tbeam_1w",
+  "chip": "ESP32-S3",
+  "flash": 8388608,
+  "size": 8388608,
+  "sha256": "bbae3998f571e30a2a46cbcb782d7333c56abfaf5f424bd964865b4f51f88c84",
+  "ota": {
+    "path": "../firmware/tbeam_1w.ota.bin",
+    "size": 1576192,
+    "sha256": "8db276d8f9787e8e7a766772a1adff8266259d884d1271bdc649c40ce1f55e83",
+    "sig": null,
+    "vsig": null
+  }
+}
