@@ -6,7 +6,8 @@
 //              detection, split at the link's MTU (the app joins them at '\n').
 //   USB:       the same lines on the serial port at 115200.
 // Line: TDD1,<new|seen>,<KIND>,<aa:bb:cc:dd:ee:ff>,<rssi>,<channel>,<detail>   (core/classify.h)
-// Other lines: TDD1,deauth,<count>,<channel>  a Wi-Fi deauthentication flood (attack) heard on that channel
+// Other lines: TDD1,deauth,<count>,<channel>[,<sender>,<network>,<target|*>,<dBm>,<share %>,<senders>,<known 0-2>,<name hex>]
+//   a Wi-Fi deauthentication flood heard on that channel (0.0.30b: who sent it and whether it is a nearby access point)
 //              TDD1,batt,<millivolts>          fw 2.51: the battery, once a minute (boards with a known divider)
 //              TDD1,batt,none                  fw 2.86: with the board line, on boards with no battery reading
 //   phone -> HELLO                             fw 2.86: the challenge again (unproven link) or the board line (proven)
@@ -249,7 +250,7 @@ Page page = Page::DETECT;
 // v2.1.67: screens over the three pages (the tab bar stays, except while calibrating)
 enum class Over : uint8_t { NONE, DETAIL, SETTINGS, KNOWN, CAL, LEARN, PICK, NETS, QMENU, SOSASK, PAIR };   // 0.0.17b: the menu, its SOS question, pairing   // fw 2.66: NETS (Nearby Wi-Fi)   // fw 1.3: LEARN; fw 2.2: PICK (a gauge's picker)
 Over over = Over::NONE;
-const char* FW_VERSION = "0.0.29b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
+const char* FW_VERSION = "0.0.30b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
 char dashLine[96] = "";
 uint32_t dashAt = 0;
 // v2.1.54 (owner: the detector's Dash like the phone's): DASH2 / DASH3 carry the phone Dash's own readings
@@ -1789,7 +1790,9 @@ void IRAM_ATTR onFrame(void* buf, wifi_promiscuous_pkt_type_t type) {
     if (type != WIFI_PKT_MGMT) return;
     if (len < 24) return;
     const uint8_t sub = f[0] & 0xF0;
-    if (sub == 0xC0 || sub == 0xA0) { portENTER_CRITICAL(&floodMux); deauth.add(); portEXIT_CRITICAL(&floodMux); return; }   // fw 2.25: locked like flood   // deauthentication / disassociation
+    // deauthentication / disassociation (fw 2.25: locked like flood). 0.0.30b: with who sent it (addr2), its network
+    // (addr3) and who it was for (addr1), so the report can name the sender and whether it's a nearby access point
+    if (sub == 0xC0 || sub == 0xA0) { portENTER_CRITICAL(&floodMux); deauth.add(f + 10, f + 16, f + 4, p->rx_ctrl.rssi); portEXIT_CRITICAL(&floodMux); return; }
     if (sub == 0xB0) { portENTER_CRITICAL(&floodMux); authFlood.add(); portEXIT_CRITICAL(&floodMux); return; }                // authentication
     if (len < 28) return;
     const uint8_t* m = nullptr; size_t mn = 0;   // Remote ID: beacons and NAN action frames, decoded by the phone
@@ -7787,10 +7790,27 @@ void loop() {
     }
     if (now - hopAt >= hopMs() && !gwBusy) {   // 0.0.2b: 500 ms on battery (saver)
         hopAt = now;
-        portENTER_CRITICAL(&floodMux); const bool da = deauth.dwellEnd(now, 10, 60000); portEXIT_CRITICAL(&floodMux);
+        portENTER_CRITICAL(&floodMux); const bool da = deauth.dwellEnd(now, 10, 60000);
+        uint8_t dTx[6], dBssid[6], dRx[6]; memcpy(dTx, deauth.topTx, 6); memcpy(dBssid, deauth.topBssid, 6); memcpy(dRx, deauth.topRx, 6);
+        const uint16_t dN = deauth.last, dTop = deauth.topN, dAll = deauth.lastBcast; const int dRssi = deauth.topRssi; const uint8_t dSenders = deauth.senders;
+        portEXIT_CRITICAL(&floodMux);
         if (da) {   // 10+ in a quarter second: an attack, not a device leaving
-            char l[48]; snprintf(l, sizeof l, "TDD1,deauth,%u,%u", deauth.last, channel);
-            char d[20]; snprintf(d, sizeof d, "ch %u, %u frames", channel, deauth.last);
+            // 0.0.30b (owner picked "Record sender and target" and "Tell building Wi-Fi apart"):
+            // TDD1,deauth,<count>,<channel>,<sender>,<network>,<target or *>,<dBm>,<sender's share %>,<senders>,
+            //   <known: 2 a nearby access point, 1 the same radio as one, 0 not>,<that network's name as hex>
+            // Older apps read the first two fields only.
+            char ap[33] = ""; int known;
+            portENTER_CRITICAL(&netsMux);
+            known = wifiNets.knownAp(dTx, now, ap); if (!known) known = wifiNets.knownAp(dBssid, now, ap);
+            portEXIT_CRITICAL(&netsMux);
+            char hx[65]; int k = 0; for (const char* q = ap; *q && k < 64; q++) k += snprintf(hx + k, sizeof hx - k, "%02X", (uint8_t)*q);
+            hx[k] = 0;
+            char rx[18]; if (dAll * 2 >= dN) snprintf(rx, sizeof rx, "*");
+            else snprintf(rx, sizeof rx, "%02X:%02X:%02X:%02X:%02X:%02X", dRx[0], dRx[1], dRx[2], dRx[3], dRx[4], dRx[5]);
+            char l[200]; snprintf(l, sizeof l, "TDD1,deauth,%u,%u,%02X:%02X:%02X:%02X:%02X:%02X,%02X:%02X:%02X:%02X:%02X:%02X,%s,%d,%u,%u,%d,%s",
+                dN, channel, dTx[0], dTx[1], dTx[2], dTx[3], dTx[4], dTx[5], dBssid[0], dBssid[1], dBssid[2], dBssid[3], dBssid[4], dBssid[5],
+                rx, dRssi, dN ? (unsigned)(dTop * 100u / dN) : 0u, dSenders, known, hx);
+            char d[20]; snprintf(d, sizeof d, "ch %u, %u frames", channel, dN);
             event(Det::Kind::WIFI_ATTACK, l, "deauth", d);
         }
         // fw 1.0: a beacon flood in this dwell; a burst of pairing popups (checked every hop)
@@ -7885,7 +7905,8 @@ void loop() {
     }
     static Raw rw;
     for (int k = 0; k < 4 && xQueueReceive(raws, &rw, 0) == pdTRUE; k++) { Serial.println(rw.line); sendToPhone(rw.line); }
-    CRUMB("log"); logTick(); histTick(now); logFlushTick(now);   // fw 2.32
+    // 0.0.30b (owner picked "Finer crash crumbs for Embid": the T-Embed's at=log crash): one crumb per step
+    CRUMB("log.tick"); logTick(); CRUMB("log.hist"); histTick(now); CRUMB("log.flush"); logFlushTick(now); CRUMB("log.ok");   // fw 2.32
     dimTick(now);
 #if TD_HAS_DISPLAY
     // fw 2.27: nothing new for 5 minutes (and nothing on the screen waiting for an answer): backlight off

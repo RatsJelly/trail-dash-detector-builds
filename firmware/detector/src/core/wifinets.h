@@ -4,6 +4,7 @@
 #pragma once
 #include <stdint.h>
 #include <string.h>
+#include <stdio.h>
 
 namespace Det {
 struct WifiNets {
@@ -76,6 +77,18 @@ struct WifiNets {
         for (int i = 0; i < n && m < cap; i++) if (now - nets[i].at < KEEP_MS) out[m++] = nets[i];
         for (int i = 1; i < m; i++) { Net t = out[i]; int j = i; while (j > 0 && out[j - 1].rssi < t.rssi) { out[j] = out[j - 1]; j--; } out[j] = t; }
         return m;
+    }
+    /** 0.0.30b (owner picked "Tell building Wi-Fi apart"): whether [mac] is one of the access points heard in the last 2
+     *  minutes: 2 the same address, 1 the same radio (the first five bytes match: one access point broadcasting several
+     *  networks), 0 not heard. [ssid] (33 bytes, may be null) gets that network's name. */
+    int knownAp(const uint8_t mac[6], uint32_t now, char* ssid) const {
+        int best = 0;
+        for (int i = 0; i < n; i++) {
+            if (now - nets[i].at >= KEEP_MS) continue;
+            const int k = memcmp(nets[i].mac, mac, 6) == 0 ? 2 : (memcmp(nets[i].mac, mac, 5) == 0 ? 1 : 0);
+            if (k > best) { best = k; if (ssid) snprintf(ssid, 33, "%s", nets[i].ssid); if (k == 2) break; }
+        }
+        return best;
     }
     int count(uint32_t now) const { int m = 0; for (int i = 0; i < n; i++) if (now - nets[i].at < KEEP_MS) m++; return m; }
 };

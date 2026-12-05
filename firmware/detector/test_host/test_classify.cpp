@@ -1,3 +1,4 @@
+#include <string.h>
 #include "../src/core/classify.h"
 #include "../src/core/camera_oui.h"
 #include <cstdio>
@@ -114,6 +115,18 @@ int main() {
         check(!d.dwellEnd(1000, 10, 30000), "few deauths");
         for (int k = 0; k < 12; k++) d.add();
         check(d.dwellEnd(2000, 10, 30000), "deauth flood");
+        // 0.0.30b: the busiest sender, its network, its target and its share are kept for the report
+        Det::DeauthMeter m;
+        const uint8_t ap[6] = {0xAC,0x3A,0x67,0x5D,0xDE,0x01}, other[6] = {0x02,0,0,0,0,9}, all[6] = {0xFF,0xFF,0xFF,0xFF,0xFF,0xFF}, cli[6] = {0x10,1,2,3,4,5};
+        for (int i = 0; i < 30; i++) m.add(ap, ap, all, -60 - (i % 5));
+        for (int i = 0; i < 5; i++) m.add(other, other, cli, -80);
+        check(m.dwellEnd(3000, 10, 30000), "sender flood alerts");
+        check(memcmp(m.topTx, ap, 6) == 0 && m.topN == 30 && m.senders == 2 && m.lastBcast == 30 && m.topRssi == -60, "busiest sender kept");
+        for (int i = 0; i < 400; i++) m.add(i % 2 ? ap : other, ap, cli, -70);
+        m.add(cli, cli, cli, -50); m.add(all, all, all, -40); m.add(cli, all, cli, -30); m.add(other, all, all, -20);
+        m.dwellEnd(100000, 10, 30000);
+        check(m.senders <= Det::DeauthMeter::S && m.last == 404, "sender table bounded");
+        check(m.sn == 0 && m.bcast == 0, "dwell cleared");
         for (int k = 0; k < 12; k++) d.add();
         check(!d.dwellEnd(3000, 10, 30000), "flood cooldown");
         for (int k = 0; k < 12; k++) d.add();

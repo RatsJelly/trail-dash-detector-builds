@@ -8,6 +8,7 @@
 // Wi-Fi beacons (vendor element OUI FA:0B:BC, type 0x0D) and the Wi-Fi names community research ties to Flock
 // Safety and similar cameras.
 #pragma once
+#include <string.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -128,8 +129,32 @@ struct DeauthMeter {
     uint16_t last = 0;
     uint32_t alertAt = 0;
     bool alerted = false;
+    // 0.0.30b (owner picked "Record sender and target"): who sent this dwell's frames. Up to [S] different senders
+    // (transmitter address) with their network (BSSID), how many each and their strongest signal; frames to everyone
+    // (broadcast receiver) counted apart. At [dwellEnd] the busiest sender is kept in top* for the report.
+    static const int S = 4;
+    struct Snd { uint8_t tx[6]; uint8_t bssid[6]; uint8_t rx[6]; uint16_t n; int8_t rssi; };
+    Snd s[S] = {}; uint8_t sn = 0; volatile uint16_t bcast = 0;
+    uint8_t topTx[6] = {0}, topBssid[6] = {0}, topRx[6] = {0}; uint16_t topN = 0, lastBcast = 0; int8_t topRssi = 0; uint8_t senders = 0;
     void add() { if (n < 60000) n++; }
+    /** One frame: [tx] its transmitter, [bssid] its network, [rx] its receiver (FF:FF:FF:FF:FF:FF: everyone), [rssi]. */
+    void add(const uint8_t tx[6], const uint8_t bssid[6], const uint8_t rx[6], int rssi) {
+        add();
+        bool all = true; for (int i = 0; i < 6; i++) if (rx[i] != 0xFF) { all = false; break; }
+        if (all && bcast < 60000) bcast++;
+        for (int i = 0; i < sn; i++) if (memcmp(s[i].tx, tx, 6) == 0) {
+            if (s[i].n < 60000) s[i].n++;
+            if (rssi > s[i].rssi) s[i].rssi = (int8_t)rssi;
+            if (!all) memcpy(s[i].rx, rx, 6);
+            return;
+        }
+        if (sn < S) { Snd& e = s[sn++]; memcpy(e.tx, tx, 6); memcpy(e.bssid, bssid, 6); memcpy(e.rx, rx, 6); e.n = 1; e.rssi = (int8_t)rssi; }
+    }
     bool dwellEnd(uint32_t now, uint16_t threshold, uint32_t cooldownMs) {
+        int t = -1; for (int i = 0; i < sn; i++) if (t < 0 || s[i].n > s[t].n) t = i;
+        if (t >= 0) { memcpy(topTx, s[t].tx, 6); memcpy(topBssid, s[t].bssid, 6); memcpy(topRx, s[t].rx, 6); topN = s[t].n; topRssi = s[t].rssi; }
+        else { memset(topTx, 0, 6); memset(topBssid, 0, 6); memset(topRx, 0, 6); topN = 0; topRssi = 0; }
+        senders = sn; lastBcast = bcast; sn = 0; bcast = 0;
         last = n; n = 0;
         if (last < threshold) return false;
         if (alerted && now - alertAt < cooldownMs) return false;

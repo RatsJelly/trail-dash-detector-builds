@@ -50,6 +50,13 @@ int main() {
     for (int n = 0; n < 64; n++) { uint8_t junk[64]; for (int i = 0; i < 64; i++) junk[i] = (uint8_t)(i * 37 + n * 11); W::secOf(junk, n, true); }
     uint8_t d[6] = {4, 4, 4, 4, 4, 4}; w.add(d, "Lab", 1, -20, true, 6000, W::WPA3); w.list(out, 32, 6000); CHECK(out[0].sec == W::WPA3);
     uint8_t e2[6] = {5, 5, 5, 5, 5, 5}; w.add(e2, "Old", 1, -10, true, 6000); w.list(out, 32, 6000); CHECK(out[0].sec == W::WPA2);   // no elements: from the bit
+    // 0.0.30b: knownAp: the same address, the same radio (first five bytes), or not heard (or heard too long ago)
+    { char nm[33] = "";
+      uint8_t a1[6] = {0xAC, 0x3A, 0x67, 0x5D, 0xDE, 0x01}; w.add(a1, "EMCPublic", 11, -60, false, 7000);
+      CHECK(w.knownAp(a1, 7000, nm) == 2 && strcmp(nm, "EMCPublic") == 0);
+      uint8_t a2[6] = {0xAC, 0x3A, 0x67, 0x5D, 0xDE, 0x09}; CHECK(w.knownAp(a2, 7000, nm) == 1);
+      uint8_t a3[6] = {0x02, 0x11, 0x22, 0x33, 0x44, 0x55}; CHECK(w.knownAp(a3, 7000, nullptr) == 0);
+      CHECK(w.knownAp(a1, 7000 + W::KEEP_MS, nullptr) == 0); }
     if (fails) return 1;
     printf("wifinets: all pass\n"); return 0;
 }
