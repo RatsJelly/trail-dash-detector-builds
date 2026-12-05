@@ -1,0 +1,16 @@
+{
+  "version": "0.0.27b",
+  "commit": "a08b878b64449ed3f69ea2f3ff40644296624927",
+  "run": "47548221533",
+  "built_utc": "2026-12-05T17:35:40Z",
+  "wanted": [
+    "heltec_v4",
+    "tembed_cc1101"
+  ],
+  "built": [
+    "heltec_v4",
+    "tembed_cc1101"
+  ],
+  "failed": [],
+  "signed": false
+}

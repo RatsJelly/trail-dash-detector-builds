@@ -1,0 +1,28 @@
+{
+  "name": "Dash Detector (Heltec V4 (OLED))",
+  "version": "0.0.27b",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [
+        {
+          "path": "../firmware/heltec_v4.bin",
+          "offset": 0
+        }
+      ]
+    }
+  ],
+  "board": "heltec_v4",
+  "chip": "ESP32-S3",
+  "flash": 16777216,
+  "size": 16777216,
+  "sha256": "0dd261ed7687e0566d3e9f9b9ac7a70a8bf6d0654b754703b934c245d85ae0ee",
+  "ota": {
+    "path": "../firmware/heltec_v4.ota.bin",
+    "size": 1605168,
+    "sha256": "03995a08c82c2c426a4838790ed5d145213675a4b6501530b5c935da303e1917",
+    "sig": null,
+    "vsig": null
+  }
+}
