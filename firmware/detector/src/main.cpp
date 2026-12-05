@@ -137,6 +137,16 @@
 #include "core/pmu.h"      // fw 2.28: the T-Beams' power chip
 #include "core/meshui.h"   // fw 2.49: the T-Deck Plus mesh pages
 #include "core/pagerkb.h"  // fw 2.91: the T-Lora Pager keyboard
+// 0.0.28b (owner 9:55 AM log: Detector A435 crashed 7 times right after a phone connected, with ~37 KB free; picked
+// "Free memory on the V4"): the V4 builds carry ~56 KB more tables than the T-Embed (mesh link, store-and-forward,
+// gateway, contacts). On boards with PSRAM those tables live there (EXT_RAM_BSS_ATTR), leaving internal RAM to Bluetooth.
+// Nothing touched from an interrupt is moved. Boards without PSRAM keep them in internal RAM as before.
+#if defined(BOARD_HAS_PSRAM) && !defined(TD_HOST)
+#include <esp_attr.h>
+#define TD_PSRAM EXT_RAM_BSS_ATTR
+#else
+#define TD_PSRAM
+#endif
 static_assert(sizeof(ART_SIDE) == ART_SIDE_LEN && sizeof(ART_REAR) == ART_REAR_LEN, "truck_art.h arrays don't match their lengths");
 
 void ownerReset();   // fw 2.18 (defined after the namespace, with the other pairing code)
@@ -162,7 +172,7 @@ namespace trips { void command(const char* c); }   // fw 2.36: camp tripwires
 double phoneLat = 0, phoneLon = 0; uint32_t phonePosAt = 0;
 uint32_t phoneGpsAt = 0;   // fw 2.59 (owner chose, Gemini detector row 50): the paired phone has its own GPS fix (PHONEGPS)
 #if TD_MESH_STORE
-MeshUi::Store meshUi;   // fw 2.49: what the mesh pages show (RAM only); fw 2.91: also the OLED boards' Messages page
+TD_PSRAM MeshUi::Store meshUi;   // 0.0.28b: in PSRAM on boards that have it. fw 2.49: what the mesh pages show (RAM only); fw 2.91: also the OLED boards' Messages page
 #endif
 #if TD_MESH_STORE
 // fw 2.90: what the Mesh tab asks of the texting code (defined in namespace ltx below); fw 2.91 also the Pager's keyboard
@@ -239,7 +249,7 @@ Page page = Page::DETECT;
 // v2.1.67: screens over the three pages (the tab bar stays, except while calibrating)
 enum class Over : uint8_t { NONE, DETAIL, SETTINGS, KNOWN, CAL, LEARN, PICK, NETS, QMENU, SOSASK, PAIR };   // 0.0.17b: the menu, its SOS question, pairing   // fw 2.66: NETS (Nearby Wi-Fi)   // fw 1.3: LEARN; fw 2.2: PICK (a gauge's picker)
 Over over = Over::NONE;
-const char* FW_VERSION = "0.0.27b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
+const char* FW_VERSION = "0.0.29b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
 char dashLine[96] = "";
 uint32_t dashAt = 0;
 // v2.1.54 (owner: the detector's Dash like the phone's): DASH2 / DASH3 carry the phone Dash's own readings
@@ -800,10 +810,15 @@ class ScanCb : public NimBLEScanCallbacks {
             snprintf(relay::peerId, sizeof relay::peerId, "TD-%02X%02X", le[1], le[0]);
             return;
         }
+        // 0.0.29b (owner picked "Fix the T-Embed scan crash": 090D restarted at 10:08 AM with cb=scan): finer crumbs, so the
+        // next crash says which step of a scan result it was in, and "scan.ok" once it's done (a crash after that is
+        // in the Bluetooth stack, not here). The parsers here passed 400,000 random and broken adverts (test_blefuzz).
+        crumbs::put(crumbRtc.cb, "scan.near");
         {   // fw 2.72 (owner): every device for the app's Nearby Bluetooth list (memory only)
             const Det::BleNear::Info bi = Det::BleNear::parse(p.data(), p.size());
             portENTER_CRITICAL(&bleNearMux); bleNear.add(mac, bi, d->getRSSI(), d->isConnectable(), millis()); portEXIT_CRITICAL(&bleNearMux);
         }
+        crumbs::put(crumbRtc.cb, "scan.cls");
         Det::Result r = Det::classifyBle(p.data(), p.size(), mac);
         quiet.ble();
         if (d->getRSSI() >= -70 && Det::popupType(p.data(), p.size())) { portENTER_CRITICAL(&spamMux); spam.add(mac, d->getRSSI(), millis()); portEXIT_CRITICAL(&spamMux); }
@@ -819,7 +834,9 @@ class ScanCb : public NimBLEScanCallbacks {
             r.kind = Det::Kind::NEARBY;
             Det::nearbyDetail(r.detail, sizeof r.detail, p.data(), p.size(), d->getAddress().getType() != BLE_ADDR_PUBLIC);
         }
+        crumbs::put(crumbRtc.cb, "scan.rep");
         report(r, mac, d->getRSSI(), 0);
+        crumbs::put(crumbRtc.cb, "scan.ok");
     }
 } scanCb;
 
@@ -1519,7 +1536,7 @@ bool linesReachPhone() {   // fw 2.80: the same checks sendToPhone makes, plus U
 namespace ui { const char* nameOf(uint8_t kind, const uint8_t mac[6], bool hasMac, bool brief); }
 void meshEvents();
 size_t meshWrite(const uint8_t* p, size_t n) { return Serial1.write(p, n); }
-MeshLink meshLink(meshWrite);
+TD_PSRAM MeshLink meshLink(meshWrite);   // 0.0.28b: in PSRAM on boards that have it (15.5 KB)
 MeshAlert meshAlert;
 uint16_t meshUnread = 0;
 uint32_t meshLogNext = 0;   // MESHLOG?: the next message seq to replay (0 = none)
@@ -5005,7 +5022,7 @@ const MeshRadio::Region& region() { const MeshRadio::Region* r = MeshRadio::regi
 const MeshRadio::Preset& preset() { const MeshRadio::Preset* p = MeshRadio::preset(preCode); return p ? *p : MeshRadio::PRESETS[0]; }
 // fw 2.81 (owner picked the node list): every radio heard, for the app (sent at most every 30 s per radio)
 struct Node { uint32_t id; uint32_t at, sentAt; int16_t rssi; int8_t snr, hops; uint8_t ch; };
-Node nodes[80]; int nodeN = 0;
+TD_PSRAM Node nodes[80]; int nodeN = 0;
 // fw 2.82 (owner: "an option to turn the mesh node on ... for full functionality, warning that it can give location
 // info"; picked all four): one switch, off by default. When on, each part it allows transmits by itself:
 // relay others' messages, announce (name and key every 3 h) and answer name / traceroute requests, position every
@@ -5133,7 +5150,7 @@ void reply(uint32_t id, const char* how) { char l[48]; snprintf(l, sizeof l, "TD
 // fw 2.44 (Detector Gemini 32): frames wait in a small queue and go out one every 2.1 s from loop(), so a send never
 // blocks loop() (scans, Wi-Fi, auth deadlines keep running). Each queued frame says what to tell the phone once it's out.
 struct Out { uint8_t f[256]; uint8_t n; uint32_t id; const char* how; uint32_t since; };
-Out outq[8]; int outN = 0; uint32_t outNext = 0;   // fw 2.46 (Detector Gemini 33): 8, so pin + tag + text twice in a row fit
+TD_PSRAM Out outq[8]; int outN = 0; uint32_t outNext = 0;   // fw 2.46 (Detector Gemini 33): 8, so pin + tag + text twice in a row fit
 bool queue(const uint8_t* f, size_t n, uint32_t id, const char* how) {
     if (!n || n > 255) return false;
     if (outN >= 8) { if (how) reply(id, "busy"); return false; }
@@ -5280,7 +5297,7 @@ void relayHeard(const uint8_t* f, size_t n) {
 // mesh.proto (NeighborInfo / Neighbor).
 namespace sf {
 struct Msg { uint32_t from, to, id, at; uint8_t chan; char text[200]; };
-Msg box[30]; int boxN = 0, boxAt = 0; uint32_t beatAt = 0, nbrAt = 0;
+TD_PSRAM Msg box[30]; int boxN = 0, boxAt = 0; uint32_t beatAt = 0, nbrAt = 0;
 size_t pv(uint8_t* b, uint64_t v) { size_t n = 0; while (v >= 0x80) { b[n++] = (uint8_t)(v | 0x80); v >>= 7; } b[n++] = (uint8_t)v; return n; }
 /** fw 2.89: a channel anyone can read (the default key, or a one-byte key that stands for it). */
 bool publicCh(int i) {
@@ -5691,9 +5708,9 @@ char lastId[24] = "", err[24] = "";
 bool lastIdDirty = false;   // fw 2.98 (Gemini detector 64): the last command read is kept across restarts
 uint32_t nextAt = 15000, okAt = 0, downAt = 0;
 constexpr uint32_t EVERY = 90000;
-char cloud[6][288]; int cloudN = 0;
-struct Up { uint8_t f[256]; uint16_t n; uint8_t ch; }; Up ups[6]; int upN = 0;
-char sendBuf[6][288]; int sendN = 0, sentN = 0; Up upBuf[6]; int upBufN = 0;   // fw 2.98: the copies the check-in task works from
+TD_PSRAM char cloud[6][288]; int cloudN = 0;
+struct Up { uint8_t f[256]; uint16_t n; uint8_t ch; }; TD_PSRAM Up ups[6]; int upN = 0;
+TD_PSRAM char sendBuf[6][288]; int sendN = 0, sentN = 0; TD_PSRAM Up upBuf[6]; int upBufN = 0;   // fw 2.98: the copies the check-in task works from
 void save() { Preferences pr; pr.begin("tdd", false); pr.putBool("gwon", on); pr.putBool("gwup", up); pr.putBool("gwdn", down);
     pr.putString("gwssid", ssid); pr.putString("gwpass", pass); pr.putString("gwtop", topic); pr.putString("gwlid", lastId); pr.end(); }
 void load() { Preferences pr; pr.begin("tdd", true); on = pr.getBool("gwon", false); up = pr.getBool("gwup", false); down = pr.getBool("gwdn", false);
@@ -6251,7 +6268,7 @@ uint8_t seed[32], pub[32]; bool ready = false, repeatOn = true; char name[33] = 
 struct Ch { bool used = false; char name[17] = ""; MeshCore::Channel c; };
 constexpr int NCH = 5; Ch ch[NCH];
 struct Contact { uint8_t pub[32]; char name[25]; uint8_t kind; uint32_t heard; bool hasLoc; int32_t lat6, lon6; bool sec; uint8_t secret[32]; };
-constexpr int NCON = 24; Contact con[NCON]; int conN = 0; bool conDirty = false; uint32_t conSavedAt = 0;
+constexpr int NCON = 24; TD_PSRAM Contact con[NCON]; int conN = 0; bool conDirty = false; uint32_t conSavedAt = 0;
 uint8_t seen[48][8]; int seenNext = 0;
 struct Q { uint8_t f[255]; uint8_t n; uint32_t due, since; uint32_t id; bool tell; };
 constexpr int NQ = 6; Q q[NQ]; int qN = 0;

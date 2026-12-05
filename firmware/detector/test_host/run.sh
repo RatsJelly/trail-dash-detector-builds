@@ -33,3 +33,4 @@ g++ -std=c++17 -Wall -Wextra -O1 test_host/test_meshradio.cpp src/core/meshradio
 g++ -std=c++17 -Wall -Wextra -O1 test_host/test_meshui.cpp src/core/meshui.cpp -o test_host/.build/test_meshui && test_host/.build/test_meshui || exit 1
 g++ -std=c++17 -Wall -Wextra -O1 test_host/test_pagerkb.cpp src/core/pagerkb.cpp -o test_host/.build/test_pagerkb && test_host/.build/test_pagerkb || exit 1   # fw 2.91
 g++ -std=c++17 -Wall -Wextra -O1 test_host/test_screens.cpp src/v4/minitft.cpp src/v4/minitouch.cpp -o test_host/.build/test_screens && test_host/.build/test_screens || exit 1
+g++ -std=c++17 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all test_host/test_blefuzz.cpp src/core/classify.cpp -o test_host/.build/test_blefuzz && test_host/.build/test_blefuzz || exit 1   # 0.0.29b

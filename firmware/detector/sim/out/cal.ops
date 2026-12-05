@@ -1,0 +1,8 @@
+fillRect 0 0 320 240 4226
+text 160 96 4 4 63389	Touch setup
+text 160 128 2 4 44306	Tap the target's centre (1 of 3)
+text 160 150 2 4 25290	Press BOOT to skip
+circle 20 20 10 60813
+fillRect 4 20 33 1 60813
+fillRect 20 4 1 33 60813
+fcircle 20 20 2 63389

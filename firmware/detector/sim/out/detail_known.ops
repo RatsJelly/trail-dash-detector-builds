@@ -1,0 +1,38 @@
+fillRect 0 0 320 240 4226
+fillRect 0 0 320 30 2113
+fillRect 0 30 320 1 12677
+tri 10 15 16 9 16 21 60813
+text 21 15 2 3 60813	Back
+text 310 15 2 5 63389	Detection
+fcircle 14 52 5 28139
+text 26 52 4 3 63389	My White Heron
+frrect 8 70 112 16 5 28139
+text 64 78 1 4 4226	KNOWN: NO ALERTS
+text 8 92 2 0 44306	Apple Find My tag: its owner sees where it is.
+text 8 109 2 0 44306	Not yours and moving with you? Check.
+fillRect 8 130 304 1 12677
+text 8 142 2 3 44306	Address
+text 86 142 2 3 63389	D4:11:22:33:44:55
+text 8 159 2 3 44306	Detail
+text 86 159 2 3 63389	owner not nearby
+text 8 176 2 3 44306	Signal
+text 86 176 2 3 63389	Very close, Bluetooth
+text 8 193 2 3 44306	Heard
+text 86 193 2 3 63389	7 times, last 4s ago
+frrect 8 177 304 28 8 8419
+rrect 8 177 304 28 8 60813
+text 160 192 2 4 60813	Known: no alerts (tap to undo)
+fillRect 0 211 320 29 2113
+fillRect 0 211 320 1 12677
+frrect 4 214 272 23 8 8419
+text 140 226 2 4 60813	Detect
+fcircle 306 225 2 44306
+fcircle 304 231 2 44306
+fcircle 298 233 2 44306
+fcircle 292 231 2 44306
+fcircle 290 225 2 44306
+fcircle 292 219 2 44306
+fcircle 298 217 2 44306
+fcircle 304 219 2 44306
+fcircle 298 225 7 44306
+fcircle 298 225 3 2113

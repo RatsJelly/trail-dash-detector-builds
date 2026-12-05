@@ -1,0 +1,49 @@
+fillRect 0 0 320 240 4226
+fillRect 0 0 320 30 2113
+fillRect 0 30 320 1 12677
+tri 10 15 16 9 16 21 60813
+text 21 15 2 3 60813	Back
+text 310 15 2 5 63389	Nearby Wi-Fi (6)
+frrect 6 34 308 32 7 8419
+text 14 43 2 3 63389	Campground Guest
+text 14 58 1 3 60813	Ch 1  -  Open  -  Very close
+fillRect 286 53 3 3 28139
+fillRect 291 50 3 6 28139
+fillRect 296 47 3 9 28139
+fillRect 301 44 3 12 28139
+frrect 6 70 308 32 7 8419
+text 14 79 2 3 44306	Hidden network
+text 14 94 1 3 44306	Ch 3  -  Locked  -  Very close
+fillRect 286 89 3 3 28139
+fillRect 291 86 3 6 28139
+fillRect 296 83 3 9 28139
+fillRect 301 80 3 12 28139
+frrect 6 106 308 32 7 8419
+text 14 115 2 3 63389	TP-Link_5G3A
+text 14 130 1 3 44306	Ch 5  -  Locked  -  Close
+fillRect 286 125 3 3 28139
+fillRect 291 122 3 6 28139
+fillRect 296 119 3 9 28139
+fillRect 301 116 3 12 25290
+frrect 6 142 308 32 7 8419
+text 14 151 2 3 63389	Ranger Station
+text 14 166 1 3 60813	Ch 7  -  Open  -  Nearby
+fillRect 286 161 3 3 28139
+fillRect 291 158 3 6 28139
+fillRect 296 155 3 9 25290
+fillRect 301 152 3 12 25290
+text 8 203 1 3 60813	1/2  >
+fillRect 0 211 320 29 2113
+fillRect 0 211 320 1 12677
+frrect 4 214 272 23 8 8419
+text 140 226 2 4 60813	Detect
+fcircle 306 225 2 44306
+fcircle 304 231 2 44306
+fcircle 298 233 2 44306
+fcircle 292 231 2 44306
+fcircle 290 225 2 44306
+fcircle 292 219 2 44306
+fcircle 298 217 2 44306
+fcircle 304 219 2 44306
+fcircle 298 225 7 44306
+fcircle 298 225 3 2113

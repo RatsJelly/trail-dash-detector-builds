@@ -1,0 +1,27 @@
+fillRect 0 0 320 240 4226
+fillRect 0 0 320 30 2113
+fillRect 0 30 320 1 12677
+tri 10 15 16 9 16 21 60813
+text 21 15 2 3 60813	Back
+text 310 15 2 5 63389	Alerts
+text 8 38 2 0 44306	Hacking gadgets, fake hotspots, jamming,
+text 8 55 2 0 44306	camp arrivals and card skimmers.
+text 8 82 2 3 44306	Heard
+text 86 82 2 3 63389	None yet
+fillRect 8 96 304 1 12677
+text 8 106 2 0 25290	When one is heard it shows here and in the
+text 8 123 2 0 25290	list.
+fillRect 0 211 320 29 2113
+fillRect 0 211 320 1 12677
+frrect 4 214 272 23 8 8419
+text 140 226 2 4 60813	Detect
+fcircle 306 225 2 44306
+fcircle 304 231 2 44306
+fcircle 298 233 2 44306
+fcircle 292 231 2 44306
+fcircle 290 225 2 44306
+fcircle 292 219 2 44306
+fcircle 298 217 2 44306
+fcircle 304 219 2 44306
+fcircle 298 225 7 44306
+fcircle 298 225 3 2113

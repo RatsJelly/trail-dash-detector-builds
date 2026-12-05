@@ -1,0 +1,115 @@
+fillRect 0 0 320 240 4226
+fillRect 0 0 320 30 2113
+fillRect 0 30 320 1 12677
+text 312 15 1 5 63389	TD-1AAB
+rrect 258 9 7 12 2 28139
+fillRect 260 11 3 6 28139
+fillRect 261 19 1 1 28139
+frrect 218 8 34 15 4 12677
+text 235 16 1 4 60813	CAMP
+line 8 9 20 9 60813
+line 8 10 20 10 60813
+line 8 9 8 16 60813
+line 20 9 20 16 60813
+line 8 16 14 22 60813
+line 20 16 14 22 60813
+line 9 16 14 21 60813
+line 19 16 14 21 60813
+fcircle 14 16 2 60813
+text 28 15 2 3 63389	Dash Detector
+frrect 6 36 152 32 8 8419
+text 16 53 2 3 44306	Heard
+text 148 53 4 5 63389	21
+frrect 162 36 152 32 8 8419
+frrect 162 42 3 20 1 60328
+text 172 53 2 3 44306	Alerts
+text 304 53 4 5 60328	1
+fillRect 160 195 160 16 4226
+tri 308 199 308 207 312 203 60813
+text 300 203 1 5 44306	Wi-Fi 1
+fcircle 251 203 3 25290
+text 239 203 1 5 44306	BT
+fcircle 220 203 3 28139
+fillRect 0 74 320 38 4226
+frrect 6 74 308 34 8 8419
+fcircle 16 86 4 28139
+text 28 86 2 3 63389	Google tag Gold Newt
+pad 250
+text 28 98 1 3 44306	Close - 30s ago
+pad 0
+fillRect 286 88 3 3 28139
+fillRect 291 85 3 6 28139
+fillRect 296 82 3 9 25290
+fillRect 301 79 3 12 25290
+fillRect 0 112 320 38 4226
+frrect 6 112 308 34 8 8419
+frrect 6 118 3 22 1 60328
+fcircle 16 124 4 28139
+text 28 124 2 3 60328	! AirTag Gold Whale
+pad 250
+text 28 136 1 3 44306	Nearby - owner not nearby - 20s ago
+pad 0
+fillRect 286 126 3 3 28139
+fillRect 291 123 3 6 28139
+fillRect 296 120 3 9 25290
+fillRect 301 117 3 12 25290
+fillRect 0 150 320 38 4226
+frrect 6 150 308 34 8 8419
+fcircle 16 162 4 28139
+text 28 162 2 3 63389	AirTag Black Mink
+pad 250
+text 28 174 1 3 44306	Close - 5s ago
+pad 0
+fillRect 286 164 3 3 28139
+fillRect 291 161 3 6 28139
+fillRect 296 158 3 9 28139
+fillRect 301 155 3 12 25290
+fillRect 0 199 160 9 4226
+fillRect 160 195 160 16 4226
+tri 308 199 308 207 312 203 60813
+text 300 203 1 5 44306	Wi-Fi 1
+fcircle 251 203 3 25290
+text 239 203 1 5 44306	BT
+fcircle 220 203 3 28139
+fcircle 16 86 4 28139
+pad 250
+text 28 98 1 3 44306	Close - 30s ago
+pad 0
+fillRect 286 88 3 3 28139
+fillRect 291 85 3 6 28139
+fillRect 296 82 3 9 25290
+fillRect 301 79 3 12 25290
+fcircle 16 124 4 28139
+pad 250
+text 28 136 1 3 44306	Nearby - owner not nearby - 20s ago
+pad 0
+fillRect 286 126 3 3 28139
+fillRect 291 123 3 6 28139
+fillRect 296 120 3 9 25290
+fillRect 301 117 3 12 25290
+fcircle 16 162 4 28139
+pad 250
+text 28 174 1 3 44306	Close - 5s ago
+pad 0
+fillRect 286 164 3 3 28139
+fillRect 291 161 3 6 28139
+fillRect 296 158 3 9 28139
+fillRect 301 155 3 12 25290
+fillRect 0 211 320 29 2113
+fillRect 0 211 320 1 12677
+frrect 4 214 272 23 8 8419
+text 140 226 2 4 60813	Detect
+fcircle 306 225 2 44306
+fcircle 304 231 2 44306
+fcircle 298 233 2 44306
+fcircle 292 231 2 44306
+fcircle 290 225 2 44306
+fcircle 292 219 2 44306
+fcircle 298 217 2 44306
+fcircle 304 219 2 44306
+fcircle 298 225 7 44306
+fcircle 298 225 3 2113
+fillRect 0 120 320 120 63488
+text 8 128 4 0 65535	Send emergency beacon?
+text 8 166 2 0 65535	Hold BOOT 3 s again to SEND.
+text 8 186 2 0 65535	Press BOOT or tap to back out.

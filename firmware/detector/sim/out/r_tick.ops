@@ -1,0 +1,14 @@
+fillRect 160 195 160 16 4226
+tri 308 199 308 207 312 203 60813
+text 300 203 1 5 44306	Wi-Fi 1
+fcircle 251 203 3 25290
+text 239 203 1 5 44306	BT
+fcircle 220 203 3 28139
+fcircle 16 86 4 25290
+pad 250
+text 28 98 1 3 44306	Close - 5s ago
+pad 0
+fillRect 286 88 3 3 28139
+fillRect 291 85 3 6 28139
+fillRect 296 82 3 9 28139
+fillRect 301 79 3 12 25290

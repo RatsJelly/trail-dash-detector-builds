@@ -20,11 +20,10 @@
       "screen": "320×240 capacitive",
       "flag": "FNK0104",
       "fqbn": "esp32:esp32:esp32s3:PartitionScheme=min_spiffs,PSRAM=opi",
-      "build": true,
+      "build": false,
       "status": "beta",
       "lora": false,
-      "tier": "basic"
-    },
+      "tier": "basic", "trimmed": "0.0.29b: owner 10:29 AM trimmed the list until more real-world testing; turn back on after testing"},
     {
       "id": "waveshare_s3_28",
       "family": "s3",
@@ -51,8 +50,7 @@
       "build": false,
       "status": "planned",
       "lora": false,
-      "tier": "beta"
-    },
+      "tier": "beta", "trimmed": "0.0.29b: owner 10:29 AM trimmed the list until more real-world testing; turn back on after testing"},
     {
       "id": "crowpanel7",
       "family": "s3",
@@ -65,8 +63,7 @@
       "build": false,
       "status": "planned",
       "lora": false,
-      "tier": "beta"
-    },
+      "tier": "beta", "trimmed": "0.0.29b: owner 10:29 AM trimmed the list until more real-world testing; turn back on after testing"},
     {
       "id": "tdeckplus",
       "family": "s3",
@@ -90,11 +87,10 @@
       "screen": "add-on OLED or color screen (optional)",
       "flag": "HEADLESS_S3",
       "fqbn": "esp32:esp32:esp32s3:PartitionScheme=min_spiffs",
-      "build": true,
+      "build": false,
       "status": "beta",
       "lora": false,
-      "tier": "beta"
-    },
+      "tier": "beta", "trimmed": "0.0.29b: owner 10:29 AM trimmed the list until more real-world testing; turn back on after testing"},
     {
       "id": "heltec_v4r8",
       "family": "esp32:esp32:esp32s3:PartitionScheme=app3M_fat9M_16MB,PSRAM=opi,FlashSize=16M,CDCOnBoot=cdc",
@@ -202,11 +198,10 @@
       "screen": "0.96\" color status screen",
       "flag": "HELTEC_TRACKER",
       "fqbn": "esp32:esp32:esp32s3:PartitionScheme=default_8MB,FlashSize=8M,CDCOnBoot=cdc",
-      "build": true,
+      "build": false,
       "status": "beta",
       "lora": true,
-      "tier": "beta"
-    },
+      "tier": "beta", "trimmed": "0.0.29b: owner 10:29 AM trimmed the list until more real-world testing; turn back on after testing"},
     {
       "id": "heltec_tracker_v2",
       "family": "headless",
@@ -216,11 +211,10 @@
       "screen": "0.96\" color status screen",
       "flag": "HELTEC_TRACKER_V2",
       "fqbn": "esp32:esp32:esp32s3:PartitionScheme=default_8MB,FlashSize=8M,CDCOnBoot=cdc",
-      "build": true,
+      "build": false,
       "status": "beta",
       "lora": true,
-      "tier": "beta"
-    },
+      "tier": "beta", "trimmed": "0.0.29b: owner 10:29 AM trimmed the list until more real-world testing; turn back on after testing"},
     {
       "id": "tembed_cc1101",
       "family": "headless",
@@ -300,10 +294,9 @@
       "screen": "0.96\" OLED status",
       "flag": "T3S3",
       "fqbn": "esp32:esp32:esp32s3:PartitionScheme=min_spiffs,FlashSize=4M,CDCOnBoot=cdc",
-      "build": true,
+      "build": false,
       "status": "beta",
       "lora": true,
-      "tier": "beta"
-    }
+      "tier": "beta", "trimmed": "0.0.29b: owner 10:29 AM trimmed the list until more real-world testing; turn back on after testing"}
   ]
 }

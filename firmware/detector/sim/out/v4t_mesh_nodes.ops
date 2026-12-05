@@ -1,0 +1,47 @@
+fillRect 0 0 240 30 2113
+rrect 4 3 232 23 8 12677
+frrect 82 4 75 21 7 60813
+text 42 15 2 4 63389	Msgs 1
+text 119 15 2 4 4226	Nodes
+text 196 15 2 4 44306	Map
+fillRect 0 29 240 1 12677
+fillRect 0 30 240 261 4226
+frrect 4 34 232 96 10 8419
+fillRect 12 51 3 3 25290
+fillRect 17 48 3 6 25290
+fillRect 22 45 3 9 25290
+fillRect 27 42 3 12 25290
+text 38 37 2 0 63389	!12345678
+text 38 54 1 0 44306	no position
+text 228 40 1 2 25290	now
+fillRect 12 65 216 1 12677
+fillRect 12 83 3 3 28139
+fillRect 17 80 3 6 25290
+fillRect 22 77 3 9 25290
+fillRect 27 74 3 12 25290
+text 38 69 2 0 63389	Ridge Truck
+text 38 86 1 0 44306	RDG · 1.4 mi
+text 228 72 1 2 25290	2 min
+fillRect 12 97 216 1 12677
+fillRect 12 115 3 3 25290
+fillRect 17 112 3 6 25290
+fillRect 22 109 3 9 25290
+fillRect 27 106 3 12 25290
+text 38 101 2 0 63389	Base Camp
+text 38 118 1 0 44306	BASE · 0.6 mi
+text 228 104 1 2 25290	15 min
+fillRect 0 291 240 29 2113
+fillRect 0 291 240 1 12677
+frrect 100 294 96 23 8 8419
+text 52 306 2 4 44306	Detect
+text 148 306 2 4 60813	Mesh
+fcircle 226 305 2 44306
+fcircle 224 311 2 44306
+fcircle 218 313 2 44306
+fcircle 212 311 2 44306
+fcircle 210 305 2 44306
+fcircle 212 299 2 44306
+fcircle 218 297 2 44306
+fcircle 224 299 2 44306
+fcircle 218 305 7 44306
+fcircle 218 305 3 2113
