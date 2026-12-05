@@ -1,0 +1,28 @@
+{
+  "name": "Dash Detector (LilyGO T-Embed CC1101)",
+  "version": "0.0.32b",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [
+        {
+          "path": "../firmware/tembed_cc1101.bin",
+          "offset": 0
+        }
+      ]
+    }
+  ],
+  "board": "tembed_cc1101",
+  "chip": "ESP32-S3",
+  "flash": 16777216,
+  "size": 16777216,
+  "sha256": "78931eb61295c916626cd9b6fea1ccde14aa6e6d95e6fe484f9c5601f9e27ff5",
+  "ota": {
+    "path": "../firmware/tembed_cc1101.ota.bin",
+    "size": 1395472,
+    "sha256": "be80bf639916462ca4e1ffdda5d52c5c521ff264e46c62035acff48f3a814318",
+    "sig": null,
+    "vsig": null
+  }
+}
