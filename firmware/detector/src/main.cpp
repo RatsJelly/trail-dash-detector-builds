@@ -239,7 +239,7 @@ Page page = Page::DETECT;
 // v2.1.67: screens over the three pages (the tab bar stays, except while calibrating)
 enum class Over : uint8_t { NONE, DETAIL, SETTINGS, KNOWN, CAL, LEARN, PICK, NETS, QMENU, SOSASK, PAIR };   // 0.0.17b: the menu, its SOS question, pairing   // fw 2.66: NETS (Nearby Wi-Fi)   // fw 1.3: LEARN; fw 2.2: PICK (a gauge's picker)
 Over over = Over::NONE;
-const char* FW_VERSION = "0.0.26b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
+const char* FW_VERSION = "0.0.27b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
 char dashLine[96] = "";
 uint32_t dashAt = 0;
 // v2.1.54 (owner: the detector's Dash like the phone's): DASH2 / DASH3 carry the phone Dash's own readings
@@ -839,6 +839,9 @@ void advStart(bool fast) {
 // a detector with no phone paired doesn't advertise until Menu > Pair a phone opens a 2-minute window; while it's open
 // a new phone pairs with the 6-digit code on the screen (LE Secure Connections with passkey entry, so the link is
 // protected against a man in the middle). A board whose screen isn't there keeps advertising as before.
+// 0.0.27b (owner 9:2x AM, picked "Require the passkey always": three erased detectors were claimed this morning with no
+// numbers): an unclaimed detector that can show a code takes a claim only over a link paired with that code
+volatile bool linkMitm = false;
 namespace pairwin {
 bool open = false, paired = false; uint32_t until = 0; char code[8] = ""; volatile bool authed = false;
 bool gated() {
@@ -1018,10 +1021,12 @@ class ServerCb : public NimBLEServerCallbacks {
         crumbs::put(crumbRtc.cb, "secured");
         LinkEv e{}; e.type = LE_AUTH; e.h = c.getConnHandle(); e.enc = c.isEncrypted(); memcpy(e.id, c.getIdAddress().getVal(), 6); linkPost(e);
         if (pairwin::open && c.isAuthenticated()) pairwin::authed = true;   // 0.0.17b: paired with the screen's code
+        if (c.isAuthenticated()) linkMitm = true;   // 0.0.27b: this link was paired with the on-screen code
         crumbs::put(crumbRtc.cb, "secured.ok");   // 0.0.25b
     }
     void onDisconnect(NimBLEServer*, NimBLEConnInfo& c, int) override {
         crumbs::put(crumbRtc.cb, "disconnect");
+        linkMitm = false;   // 0.0.27b
         LinkEv e{}; e.type = LE_DISCONNECT; e.h = c.getConnHandle(); linkPost(e);
         crumbs::put(crumbRtc.cb, "disconnect.ok");   // 0.0.25b
     }
@@ -7080,6 +7085,16 @@ void phoneCommand(const char* c) {
         return;
     }
     if (moveToGuest(c)) return;   // fw 2.40
+    // 0.0.27b: the first claim needs the on-screen code (Menu > Pair a phone) on boards with a screen; a board with no
+    // screen can't show one, so it claims as before
+    if (strncmp(c, "CLAIMX ", 7) == 0 && !owner.claimed() && !linkMitm) {
+#if TD_HAS_DISPLAY
+        const bool canShow = true;
+#else
+        const bool canShow = pairwin::gated();
+#endif
+        if (canShow) { sendToPhone("TDD1,auth,needpair"); histAdd("TDD1,auth,needpair"); return; }
+    }
     char ax[160];   // fw 2.26: CLAIMX's answer (the detector's public key)
     switch (owner.command(c, ax, sizeof ax)) {
         case OwnerLock::Do::NOT_MINE:
