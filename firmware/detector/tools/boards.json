@@ -33,11 +33,10 @@
       "screen": "320×240 capacitive",
       "flag": "WAVESHARE_S3_28",
       "fqbn": "esp32:esp32:esp32s3:PartitionScheme=min_spiffs,PSRAM=opi",
-      "build": true,
+      "build": false,
       "status": "beta",
       "lora": false,
-      "tier": "basic"
-    },
+      "tier": "basic", "trimmed": "0.0.29b: owner 10:4x AM kept only heltec_v4r8 and heltec_v4r8_tft of the off-page boards"},
     {
       "id": "fnk0104n",
       "family": "s3",
@@ -128,11 +127,10 @@
       "screen": "ESP32-S3, keyboard",
       "flag": "320×240 capacitive",
       "fqbn": "TDECK",
-      "build": true,
+      "build": false,
       "status": "beta",
       "lora": true,
-      "tier": "beta"
-    },
+      "tier": "beta", "trimmed": "0.0.29b: owner 10:4x AM kept only heltec_v4r8 and heltec_v4r8_tft of the off-page boards"},
     {
       "id": "vm_e290",
       "family": "esp32:esp32:esp32s3:PartitionScheme=app3M_fat9M_16MB,PSRAM=opi,FlashSize=16M,CDCOnBoot=cdc",
@@ -142,11 +140,10 @@
       "screen": "ESP32-S3, 2.9\" e-ink",
       "flag": "app is the screen (e-ink soon)",
       "fqbn": "VM_E290",
-      "build": true,
+      "build": false,
       "status": "beta",
       "lora": true,
-      "tier": "beta"
-    },
+      "tier": "beta", "trimmed": "0.0.29b: owner 10:4x AM kept only heltec_v4r8 and heltec_v4r8_tft of the off-page boards"},
     {
       "id": "heltec_v4",
       "family": "headless",
