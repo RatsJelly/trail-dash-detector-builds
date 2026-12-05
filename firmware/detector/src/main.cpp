@@ -239,7 +239,7 @@ Page page = Page::DETECT;
 // v2.1.67: screens over the three pages (the tab bar stays, except while calibrating)
 enum class Over : uint8_t { NONE, DETAIL, SETTINGS, KNOWN, CAL, LEARN, PICK, NETS, QMENU, SOSASK, PAIR };   // 0.0.17b: the menu, its SOS question, pairing   // fw 2.66: NETS (Nearby Wi-Fi)   // fw 1.3: LEARN; fw 2.2: PICK (a gauge's picker)
 Over over = Over::NONE;
-const char* FW_VERSION = "0.0.25b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
+const char* FW_VERSION = "0.0.26b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
 char dashLine[96] = "";
 uint32_t dashAt = 0;
 // v2.1.54 (owner: the detector's Dash like the phone's): DASH2 / DASH3 carry the phone Dash's own readings
@@ -1184,6 +1184,9 @@ void command(const char* c) {
         || strncmp(c, "LCH", 3) == 0 || strncmp(c, "LRADIO", 6) == 0 || strncmp(c, "LACKS ", 6) == 0 || strncmp(c, "LTRACE ", 7) == 0
         || strncmp(c, "LWPT ", 5) == 0 || strncmp(c, "LTXR ", 5) == 0 || strncmp(c, "LFULL", 5) == 0 || strncmp(c, "LFOCUS ", 7) == 0
         || strncmp(c, "LQR", 3) == 0 || strncmp(c, "LOCSHARE ", 9) == 0 || strncmp(c, "LFL", 3) == 0)) { ltx::command(c); return; }   // fw 2.94: LFL (fleet LoRa)   // fw 2.90   // fw 2.81, 2.82   // fw 2.43: LDM, LKEY?   // fw 2.35 (fw 2.42: LTXC, LPIN, LCHAN)
+    if (strcmp(c, "DNAME?") == 0) {   // 0.0.26b: the app asks for the name it keeps (a phone that lost its own copy takes it back)
+        char l[48]; snprintf(l, sizeof l, "TDD1,dname,%s", userName); Serial.println(l); sendToPhone(l); return;
+    }
     if (strncmp(c, "DNAME", 5) == 0 && (c[5] == ' ' || c[5] == 0)) {   // fw 2.60: the name the app gave it ("DNAME" alone clears it)
         const char* s = c[5] ? c + 6 : ""; int n = 0;
         char nm[sizeof userName];
