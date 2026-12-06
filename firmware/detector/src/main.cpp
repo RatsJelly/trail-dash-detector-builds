@@ -251,7 +251,7 @@ Page page = Page::DETECT;
 // v2.1.67: screens over the three pages (the tab bar stays, except while calibrating)
 enum class Over : uint8_t { NONE, DETAIL, SETTINGS, KNOWN, CAL, LEARN, PICK, NETS, QMENU, SOSASK, PAIR };   // 0.0.17b: the menu, its SOS question, pairing   // fw 2.66: NETS (Nearby Wi-Fi)   // fw 1.3: LEARN; fw 2.2: PICK (a gauge's picker)
 Over over = Over::NONE;
-const char* FW_VERSION = "0.0.35b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
+const char* FW_VERSION = "0.0.36b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
 char dashLine[96] = "";
 uint32_t dashAt = 0;
 // v2.1.54 (owner: the detector's Dash like the phone's): DASH2 / DASH3 carry the phone Dash's own readings
@@ -7175,7 +7175,14 @@ void phoneCommand(const char* c) {
         // 0.0.35b: why a first claim was let through or not, for the phone's debug log (no secrets in it)
         char g[48]; snprintf(g, sizeof g, "TDD1,auth,gate,%d,%d,%d,%d", needsCode() ? 1 : 0, linkMitm ? 1 : 0, linkFresh ? 1 : 0, pairwin::open ? 1 : 0);
         sendToPhone(g); histAdd(g);
-        if (!linkFresh && needsCode()) { sendToPhone("TDD1,auth,needpair"); histAdd("TDD1,auth,needpair"); return; }
+        if (!linkFresh && needsCode()) {
+            sendToPhone("TDD1,auth,needpair"); histAdd("TDD1,auth,needpair");
+            // 0.0.36b (owner log 6:43 PM: 1381 sat on "Checking its pairing" after a USB install): the phone came back on an
+            // old Bluetooth pairing, so no code was ever shown. With the pairing window open, this board's old pairings are
+            // dropped and the link closed; the phone's next connect pairs fresh and the code shows. Unclaimed boards only.
+            if (linkMitm && pairwin::open) { dropLink = true; bondsClearAt = (millis() + 2000) | 1; }
+            return;
+        }
     }
     char ax[160];   // fw 2.26: CLAIMX's answer (the detector's public key)
     switch (owner.command(c, ax, sizeof ax)) {
