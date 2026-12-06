@@ -251,7 +251,7 @@ Page page = Page::DETECT;
 // v2.1.67: screens over the three pages (the tab bar stays, except while calibrating)
 enum class Over : uint8_t { NONE, DETAIL, SETTINGS, KNOWN, CAL, LEARN, PICK, NETS, QMENU, SOSASK, PAIR };   // 0.0.17b: the menu, its SOS question, pairing   // fw 2.66: NETS (Nearby Wi-Fi)   // fw 1.3: LEARN; fw 2.2: PICK (a gauge's picker)
 Over over = Over::NONE;
-const char* FW_VERSION = "0.0.36b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
+const char* FW_VERSION = "0.0.37b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
 char dashLine[96] = "";
 uint32_t dashAt = 0;
 // v2.1.54 (owner: the detector's Dash like the phone's): DASH2 / DASH3 carry the phone Dash's own readings
@@ -7180,7 +7180,9 @@ void phoneCommand(const char* c) {
             // 0.0.36b (owner log 6:43 PM: 1381 sat on "Checking its pairing" after a USB install): the phone came back on an
             // old Bluetooth pairing, so no code was ever shown. With the pairing window open, this board's old pairings are
             // dropped and the link closed; the phone's next connect pairs fresh and the code shows. Unclaimed boards only.
-            if (linkMitm && pairwin::open) { dropLink = true; bondsClearAt = (millis() + 2000) | 1; }
+            // 0.0.37b (owner 7:33 PM log: on 0.0.36b the phone reconnected about a second later every time, so the bonds,
+            // cleared only once nothing was connected, never went): they're cleared right away, before the link drops
+            if (linkMitm && pairwin::open) { NimBLEDevice::deleteAllBonds(); dropLink = true; }
             return;
         }
     }
