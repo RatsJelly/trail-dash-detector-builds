@@ -1,5 +1,6 @@
 // fw 2.6: see status.h. Row 5 (how long ago) moves aside for the mesh status in phase 2.
 #include "status.h"
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -53,7 +54,7 @@ void statusLines(const StatusIn& in, char out[6][22], int page) {
         snprintf(out[5], n, "Hold 1 s: screen off");
         return;
     }
-    snprintf(out[0], n, "Dash Detector v%s", in.fw ? in.fw : "?");
+    snprintf(out[0], n, "Dash Detector %s%s", in.fw && isalpha((unsigned char)in.fw[0]) ? "" : "v", in.fw ? in.fw : "?");   // D0.01: no "v" before a letter
     snprintf(out[1], n, "Phone: %s", in.phone ? "connected" : "not connected");
     snprintf(out[2], n, "Heard %lu  Alerts %lu", (unsigned long)in.total, (unsigned long)in.alerts);
     const bool any = in.lastKind && in.lastKind[0];

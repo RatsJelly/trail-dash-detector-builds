@@ -2,6 +2,7 @@
 #include "oledui.h"
 #include "core/lowbatt.h"   // fw 2.78: battPctOf; fw 2.83: same form as the other files (the build script maps "core/...")
 #include "oled.h"
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -137,7 +138,7 @@ void summary(const StatusIn& in) {
     // on the next page"): under the counts, what the About page had (the name is the title)
     char v[24]; int y = 29;
     row(y, "ID", in.id ? in.id : "-"); y += 9;
-    snprintf(v, sizeof v, "v%s", in.fw ? in.fw : "?"); row(y, "Firmware", v); y += 9;
+    snprintf(v, sizeof v, "%s%s", in.fw && isalpha((unsigned char)in.fw[0]) ? "" : "v", in.fw ? in.fw : "?"); row(y, "Firmware", v); y += 9;
     snprintf(v, sizeof v, "%luh %lum", (unsigned long)(in.upS / 3600), (unsigned long)(in.upS / 60 % 60)); row(y, "Running", v); y += 9;
     if (in.battPct >= 0) { snprintf(v, sizeof v, "%d%%", in.battPct); row(y, "Battery", v, in.battPct <= 15); }
 }
@@ -215,7 +216,7 @@ void detectorPage(const StatusIn& in) {
     char v[24]; int y = 14, rows = 0;
     if (in.name && in.name[0]) { row(y, "Name", in.name); y += 10; rows++; }   // fw 2.60
     row(y, "ID", in.id ? in.id : "-"); y += 10; rows++;
-    snprintf(v, sizeof v, "v%s%s", in.fw ? in.fw : "?", in.dual == 2 ? " dual" : ""); row(y, "Firmware", v); y += 10; rows++;   // fw 2.62
+    snprintf(v, sizeof v, "%s%s%s", in.fw && isalpha((unsigned char)in.fw[0]) ? "" : "v", in.fw ? in.fw : "?", in.dual == 2 ? " dual" : ""); row(y, "Firmware", v); y += 10; rows++;   // fw 2.62
     snprintf(v, sizeof v, "%luh %lum", (unsigned long)(in.upS / 3600), (unsigned long)(in.upS / 60 % 60)); row(y, "Running", v); y += 10; rows++;
     if (in.battPct >= 0) { snprintf(v, sizeof v, "%d%%", in.battPct); row(y, "Battery", v, in.battPct <= 15); y += 10; rows++; }
     if (in.mesh >= 0) {
@@ -380,7 +381,7 @@ void uiBoot(const char* fw) {
     oledIcon(6, 14, SHIELD, 16, 20);
     oledTextPx(30, 12, "Dash", false, 2);
     oledTextPx(30, 30, "Detector", false, 2);
-    char b[32]; snprintf(b, sizeof b, "Rockcat Labs v%s", fw ? fw : "");
+    char b[32]; snprintf(b, sizeof b, "Rockcat Labs %s%s", fw && isalpha((unsigned char)fw[0]) ? "" : "v", fw ? fw : "");
     oledHLine(0, 51, W, true);
     centre(55, b);
 }

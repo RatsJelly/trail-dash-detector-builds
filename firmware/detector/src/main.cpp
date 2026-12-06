@@ -158,7 +158,23 @@ void powerOff(bool lowBatt = false);     // fw 2.69: the power button (defined a
 volatile uint8_t powerAsk = 0;   // 1 = off (deep sleep), 2 = restart
 void ownerSave();   // fw 2.34: used by RELAY in command()
 void ownPhoneRemember();   // 0.0.41b: the owner's phone's Bluetooth identity, kept through bond tidying
-void bondTidy(uint32_t now, bool force);   // 0.0.44b: used by the relay before it pairs
+void bondTidy(uint32_t now, bool force);
+/** D0.01 (owner 8:33 AM picked "Relaxed detector link" and "Detectors send only events when app is off screen"): the
+ *  phone says IDLE 1 when Trail Dash goes off screen and IDLE 0 when it comes back. While idle the link runs at
+ *  100-200 ms with 4 skippable events (was 15-30 ms), and routine status lines stay home: band graphs, detector-heard-
+ *  detector and GPS-state lines are not sent, GPS and battery once every 5 minutes. Events (finds, alerts, messages)
+ *  still go at once. A new link starts not idle. */
+namespace phoneIdle {
+bool on = false; uint32_t gpsAt = 0, battAt = 0;
+bool routine(const char* l, uint32_t now) {
+    if (!on) return false;
+    if (strncmp(l, "TDD1,sweep900,", 14) == 0 || strncmp(l, "TDD1,rf,sweep,", 14) == 0 || strncmp(l, "TDD1,ddet,", 10) == 0
+        || strncmp(l, "TDD1,gpsst,", 11) == 0 || strncmp(l, "TDD1,wlpeer,", 12) == 0) return true;
+    if (strncmp(l, "TDD1,gps,", 9) == 0) { if (gpsAt && now - gpsAt < 300000) return true; gpsAt = now | 1; return false; }
+    if (strncmp(l, "TDD1,batt,", 10) == 0) { if (battAt && now - battAt < 300000) return true; battAt = now | 1; return false; }
+    return false;
+}
+}  // namespace phoneIdle
 void guestPhoneRemember();   // 0.0.41b: and each approved guest phone's
 void guestPhoneForget(uint32_t id, bool all);   // 0.0.42b (Gemini detector 101): a removed guest's phone isn't kept
 namespace ltx { void command(const char* c); }   // fw 2.35: texting
@@ -255,7 +271,7 @@ Page page = Page::DETECT;
 // v2.1.67: screens over the three pages (the tab bar stays, except while calibrating)
 enum class Over : uint8_t { NONE, DETAIL, SETTINGS, KNOWN, CAL, LEARN, PICK, NETS, QMENU, SOSASK, PAIR };   // 0.0.17b: the menu, its SOS question, pairing   // fw 2.66: NETS (Nearby Wi-Fi)   // fw 1.3: LEARN; fw 2.2: PICK (a gauge's picker)
 Over over = Over::NONE;
-const char* FW_VERSION = "0.0.44b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
+const char* FW_VERSION = "D0.01";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
 char dashLine[96] = "";
 uint32_t dashAt = 0;
 // v2.1.54 (owner: the detector's Dash like the phone's): DASH2 / DASH3 carry the phone Dash's own readings
@@ -937,7 +953,7 @@ void linkConnect(NimBLEServer* s, const LinkEv& c) {
     CRUMB("lc.return");
     if (ownerReturning(connected, connHandle, c.h, mainId, c.id)) {
         const uint16_t old = connHandle;
-        owner.onDisconnect(); connected = false; connHandle = 0xFFFF; linkSecure = false; secureDeadline = 0; authHelloAt = 0; authDeadline = 0;
+        owner.onDisconnect(); connected = false; phoneIdle::on = false; connHandle = 0xFFFF; linkSecure = false; secureDeadline = 0; authHelloAt = 0; authDeadline = 0;
         CRUMB("lc.retdrop"); s->disconnect(old);
     }
     CRUMB("lc.relay");
@@ -946,7 +962,7 @@ void linkConnect(NimBLEServer* s, const LinkEv& c) {
     // the newcomer takes the main link (the relay finds this detector again later, if the phone isn't on it)
     if (connected && c.h != connHandle && owner.relay()) {
         const uint16_t old = connHandle;
-        owner.onDisconnect(); connected = false; connHandle = 0xFFFF; linkSecure = false; secureDeadline = 0; authHelloAt = 0; authDeadline = 0;
+        owner.onDisconnect(); connected = false; phoneIdle::on = false; connHandle = 0xFFFF; linkSecure = false; secureDeadline = 0; authHelloAt = 0; authDeadline = 0;
         CRUMB("lc.reldrop"); s->disconnect(old);
     }
     CRUMB("lc.second");
@@ -1049,7 +1065,7 @@ void linkDisconnect(const LinkEv& c) {
         gslot::drop = false; gslot::s = Guests::Session(); redraw = true; advKick = true; return;
     }
     if (connected && c.h != connHandle) return;   // fw 2.18: the second phone we turned away
-    connected = false; connHandle = 0xFFFF; redraw = true; connGen++; linkSecure = false; secureDeadline = 0; linkMitm = false; linkFresh = false;
+    connected = false; phoneIdle::on = false; connHandle = 0xFFFF; redraw = true; connGen++; linkSecure = false; secureDeadline = 0; linkMitm = false; linkFresh = false;
     owner.onDisconnect(); authHelloAt = 0; authDeadline = 0; dropLink = false;
     if (ota.running()) { ota.cancel(); NimBLEDevice::getScan()->start(0, false, false); }   // fw 2.20: a half update is thrown away
     // fw 2.32 (owner): camp watch keeps running while the phone is away (it was off until the phone came back);
@@ -1240,6 +1256,12 @@ void command(const char* c) {
     if (strcmp(c, "POWER OFF") == 0) { powerAsk = 1; return; }       // fw 2.85
     if (strcmp(c, "POWER RESTART") == 0) { powerAsk = 2; return; }   // fw 2.85
     if (strcmp(c, "PHONEGPS") == 0) { phoneGpsAt = millis() | 1; return; }   // fw 2.59: sent every minute while the phone has a fix
+    if (strncmp(c, "IDLE ", 5) == 0) {   // D0.01: Trail Dash off screen (1) or back (0)
+        const bool idle = c[5] == '1';
+        if (idle != phoneIdle::on) { phoneIdle::on = idle; phoneIdle::gpsAt = phoneIdle::battAt = 0;
+            if (server && connected && connHandle != 0xFFFF) server->updateConnParams(connHandle, idle ? 80 : 12, idle ? 160 : 24, idle ? 4 : 0, idle ? 600 : 400); }
+        return;
+    }   // fw 2.59: sent every minute while the phone has a fix
     if (strncmp(c, "MYPOS ", 6) == 0) {   // fw 2.49: the phone's position, for "Send my position" on the board (memory only)
         char* e = nullptr; const double la = strtod(c + 6, &e); const double lo = e ? strtod(e, nullptr) : 0;
         if (la >= -90 && la <= 90 && lo >= -180 && lo <= 180 && !(la == 0 && lo == 0)) { phoneLat = la; phoneLon = lo; phonePosAt = millis() | 1; }
@@ -1580,6 +1602,7 @@ void sendToPhone(const char* line) {
         if (inner == line || (strncmp(inner, "TDD1,via,", 9) != 0 && guestMay(inner))) notifyTo(gslot::h, line);
     }
     if (!connected || !lines || !linkSecure) return;   // fw 2.26: nothing over an unencrypted link
+    if (phoneIdle::routine(line, millis())) return;   // D0.01: the owner's phone is off screen
     if (!owner.linesOk() && strncmp(line, "TDD1,auth,", 10) != 0) return;   // fw 2.18: nothing for a phone that isn't ours (fw 2.34: or a proven sibling relay)
     notifyTo(connHandle, line);
 }
@@ -7177,7 +7200,7 @@ bool moveToGuest(const char* c) {
     if (strncmp(c, "GAUTH ", 6) != 0 && strncmp(c, "GJOINX ", 7) != 0) return false;
     gslot::s.reset(owner.nonce()); gslot::addr = strikes::cur; gslot::gen++; gslot::secure = linkSecure; gslot::drop = false;
     gslot::secureDeadline = 0; gslot::helloAt = 0; gslot::deadline = authDeadline; gslot::h = connHandle;
-    connected = false; connHandle = 0xFFFF; connGen++; linkSecure = false; secureDeadline = 0;
+    connected = false; phoneIdle::on = false; connHandle = 0xFFFF; connGen++; linkSecure = false; secureDeadline = 0;
     owner.onDisconnect(); authHelloAt = 0; authDeadline = 0; dropLink = false; redraw = true; advKick = true;
     guestCommand(c);
     return true;
@@ -8138,7 +8161,7 @@ void loop() {
         if (over == Over::CAL && digitalRead(BOOT_BTN) == LOW) { over = Over::NONE; redraw = true; while (digitalRead(BOOT_BTN) == LOW) delay(10); }
     }
 #endif
-    CRUMB("sos"); sosTick(now); sosBlink(now); keys::tick(now);   // fw 2.47: add-on and extra buttons
+    CRUMB("sos"); sosTick(now); CRUMB("sosled"); sosBlink(now); CRUMB("keys"); keys::tick(now);   // fw 2.47: add-on and extra buttons; D0.01: finer crumbs (1381 crash 8:10 AM "at=sos")
 #if TD_MESH_UI
     meshpg::keyTick(now);   // fw 2.49: the keyboard
 #endif   // fw 2.7: blink on boards with no main screen
