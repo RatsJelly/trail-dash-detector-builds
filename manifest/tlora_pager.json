@@ -1,0 +1,28 @@
+{
+  "name": "Dash Detector (T-Lora Pager)",
+  "version": "0.0.39b",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [
+        {
+          "path": "../firmware/tlora_pager.bin",
+          "offset": 0
+        }
+      ]
+    }
+  ],
+  "board": "tlora_pager",
+  "chip": "ESP32-S3",
+  "flash": 16777216,
+  "size": 16777216,
+  "sha256": "f38f02c8698c721c14210ad39511733237652a4958099efdc8928822fd98083c",
+  "ota": {
+    "path": "../firmware/tlora_pager.ota.bin",
+    "size": 1602048,
+    "sha256": "0641c3c7e48042c69158830ccefefcb0d646e0cb6d8b49a6af75958d14763444",
+    "sig": null,
+    "vsig": null
+  }
+}
