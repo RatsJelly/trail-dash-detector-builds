@@ -253,7 +253,7 @@ Page page = Page::DETECT;
 // v2.1.67: screens over the three pages (the tab bar stays, except while calibrating)
 enum class Over : uint8_t { NONE, DETAIL, SETTINGS, KNOWN, CAL, LEARN, PICK, NETS, QMENU, SOSASK, PAIR };   // 0.0.17b: the menu, its SOS question, pairing   // fw 2.66: NETS (Nearby Wi-Fi)   // fw 1.3: LEARN; fw 2.2: PICK (a gauge's picker)
 Over over = Over::NONE;
-const char* FW_VERSION = "0.0.41b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
+const char* FW_VERSION = "0.0.42b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
 char dashLine[96] = "";
 uint32_t dashAt = 0;
 // v2.1.54 (owner: the detector's Dash like the phone's): DASH2 / DASH3 carry the phone Dash's own readings
@@ -1499,8 +1499,15 @@ void tick(uint32_t now) {
     else { x = (int16_t)((b[0] << 8) | b[1]) / s; y = (int16_t)((b[2] << 8) | b[3]) / s; z = (int16_t)((b[4] << 8) | b[5]) / s; }
     if (!have) { fx = x; fy = y; fz = z; have = true; } else { fx += (x - fx) * 0.3f; fy += (y - fy) * 0.3f; fz += (z - fz) * 0.3f; }
     if (now - sendAt < 200) return;
-    sendAt = now;
-    char l[48]; snprintf(l, sizeof l, "TDD1,grav,%d,%d,%d", (int)(fx * 1000), (int)(fy * 1000), (int)(fz * 1000));
+    // 0.0.42b (owner 5:13 AM: Samsung "Trail Dash is using too much battery in the background"; picked "send tilt only
+    // when it changes"): 5 a second only while it moves (15 thousandths of a g, about 1 degree, on any axis); still, once a
+    // second, which keeps the app's 2 s "heard" window (and older apps) on the detector's tilt
+    const int gx = (int)(fx * 1000), gy = (int)(fy * 1000), gz = (int)(fz * 1000);
+    static int sx = 0, sy = 0, sz = 0;
+    const bool moved = abs(gx - sx) >= 15 || abs(gy - sy) >= 15 || abs(gz - sz) >= 15;
+    if (!moved && now - sendAt < 1000) return;
+    sendAt = now; sx = gx; sy = gy; sz = gz;
+    char l[48]; snprintf(l, sizeof l, "TDD1,grav,%d,%d,%d", gx, gy, gz);
     sendToPhone(l);
 }
 }  // namespace imu
