@@ -1,0 +1,28 @@
+{
+  "version": "D0.01",
+  "commit": "82af13723f25dc3d1df11ddcf05c5979cd98eb5e",
+  "run": "47676844149",
+  "built_utc": "2026-12-06T17:07:32Z",
+  "wanted": [
+    "tdeckplus",
+    "heltec_v4r8",
+    "heltec_v4r8_tft",
+    "heltec_v3",
+    "tbeam_supreme",
+    "vision_t190",
+    "tbeam_1w",
+    "tlora_pager"
+  ],
+  "built": [
+    "heltec_v3",
+    "heltec_v4r8",
+    "heltec_v4r8_tft",
+    "tbeam_1w",
+    "tbeam_supreme",
+    "tdeckplus",
+    "tlora_pager",
+    "vision_t190"
+  ],
+  "failed": [],
+  "signed": false
+}
