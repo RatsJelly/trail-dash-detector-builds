@@ -251,7 +251,7 @@ Page page = Page::DETECT;
 // v2.1.67: screens over the three pages (the tab bar stays, except while calibrating)
 enum class Over : uint8_t { NONE, DETAIL, SETTINGS, KNOWN, CAL, LEARN, PICK, NETS, QMENU, SOSASK, PAIR };   // 0.0.17b: the menu, its SOS question, pairing   // fw 2.66: NETS (Nearby Wi-Fi)   // fw 1.3: LEARN; fw 2.2: PICK (a gauge's picker)
 Over over = Over::NONE;
-const char* FW_VERSION = "0.0.38b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
+const char* FW_VERSION = "0.0.39b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
 char dashLine[96] = "";
 uint32_t dashAt = 0;
 // v2.1.54 (owner: the detector's Dash like the phone's): DASH2 / DASH3 carry the phone Dash's own readings
@@ -7793,8 +7793,11 @@ void batTick(uint32_t now) {
 void batTick(uint32_t now) {
     static uint32_t at = 0; static bool begun = false;
     if (at && now - at < 60000) return;
+    // 0.0.39b (owner 9:12 PM log: 090D, a T-Embed, froze 4 s after a start, "watchdog ... at=batt"): the first read
+    // waits until 15 s after start (the PN532 on the same bus is still starting), and a stuck bus gives up after 20 ms
+    if (now < 15000) return;
     at = now | 1;
-    if (!begun) { Wire.begin(TD_BAT_SDA, TD_BAT_SCL); begun = true; }   // same pins as the PN532: begin is shared
+    if (!begun) { Wire.begin(TD_BAT_SDA, TD_BAT_SCL); Wire.setTimeOut(20); begun = true; }   // same pins as the PN532: begin is shared
     Wire.beginTransmission(0x55); Wire.write((uint8_t)0x08);
     if (Wire.endTransmission(false) != 0 || Wire.requestFrom(0x55, 2) != 2) return;
     const uint32_t mv = (uint32_t)Wire.read() | ((uint32_t)Wire.read() << 8);
