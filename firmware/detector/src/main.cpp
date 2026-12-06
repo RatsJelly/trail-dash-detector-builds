@@ -251,7 +251,7 @@ Page page = Page::DETECT;
 // v2.1.67: screens over the three pages (the tab bar stays, except while calibrating)
 enum class Over : uint8_t { NONE, DETAIL, SETTINGS, KNOWN, CAL, LEARN, PICK, NETS, QMENU, SOSASK, PAIR };   // 0.0.17b: the menu, its SOS question, pairing   // fw 2.66: NETS (Nearby Wi-Fi)   // fw 1.3: LEARN; fw 2.2: PICK (a gauge's picker)
 Over over = Over::NONE;
-const char* FW_VERSION = "0.0.39b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
+const char* FW_VERSION = "0.0.40b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
 char dashLine[96] = "";
 uint32_t dashAt = 0;
 // v2.1.54 (owner: the detector's Dash like the phone's): DASH2 / DASH3 carry the phone Dash's own readings
@@ -7775,13 +7775,18 @@ void batTick(uint32_t now) {
 #endif
     // fw 2.78 (blind review, owner picked "Small fixes"): the x4.9 dividers (Heltec, Vision Master) read at 2.5 dB, as
     // Meshtastic does and as the trim factors in TD_BAT_MUL were measured (a full cell is about 0.86 V at the pin)
-    if (TD_BAT_MUL > 4000) analogSetPinAttenuation(TD_BAT_ADC, ADC_2_5db);
+    // 0.0.40b (owner 9:34 PM log: Heltec V4 1381, battery fitted, read 10.3 V; every Heltec log reads 10.8-11.3 V):
+    // analogReadMilliVolts converts with the 11 dB calibration even after the pin was set to 2.5 dB, so a 0.8 V pin
+    // came back as about 2 V (x2.5). The pin now stays at the default 11 dB, which the conversion matches (0.8 V is
+    // well inside its range), and a reading no single cell can give is dropped (no battery, or a bad read).
     uint32_t sum = 0;
     for (int i = 0; i < 8; i++) sum += analogReadMilliVolts(TD_BAT_ADC);
 #ifdef TD_BAT_CTRL
     digitalWrite(TD_BAT_CTRL, TD_BAT_CTRL_ON == HIGH ? LOW : HIGH);
 #endif
-    batMv = sum / 8 * TD_BAT_MUL / 1000;
+    const uint32_t mv = sum / 8 * TD_BAT_MUL / 1000;
+    if (mv < 2500 || mv > 4500) return;
+    batMv = mv;
     lowBattCheck();   // fw 2.77
     if (!phoneLinked()) return;
     char l[32]; snprintf(l, sizeof l, "TDD1,batt,%lu", (unsigned long)batMv);
