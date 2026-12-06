@@ -74,14 +74,26 @@ bool ccBegin() {
 // with the activity sweep every 30 s
 int listenBand = 0; uint32_t bandAt = 0, sweepAt = 0, sampleAt = 0, peekAt = 0, busyAt = 0;
 int16_t peakR = -127;   // fw 2.36 (timing): the strongest level heard while a press was coming in
-SubGhz::CarrierWatch jam[3]; bool jamOn[3] = {false, false, false};
-const char* bandName(int b) { return b == 1 ? "433" : "315"; }
+// 0.0.44b (owner 7:43 AM: "Look into why sub ghz may not be picking up"; a fob and a garage remote showed nothing):
+// 390 MHz joins the listening (many US garage openers: Security+ 310 / 315 / 390), and a press is also caught by its
+// level, whatever its modulation (Toyota and many newer fobs send FSK, which the OOK edge decoder can't see)
+// 0.0.44b (owner: "stock adt window sensors, it didnt seem to sense those"): home alarm door and window sensors send
+// on 345 MHz (Honeywell 5800, 2GIG; most ADT installs) and 319.5 MHz (GE, Interlogix, Qolsys); DSC ones on 433.92.
+// Both join the listening; the receiver's 200 kHz filter can't hear them from 315.
+constexpr int LISTEN_N = 6;
+const uint32_t LISTEN_KHZ[LISTEN_N] = {315000, 433920, 315000, 390000, 345000, 319500};
+const char* const LISTEN_NAME[LISTEN_N] = {"315", "433", "315", "390", "345", "319.5"};
+SubGhz::CarrierWatch jam[LISTEN_N]; bool jamOn[LISTEN_N] = {};
+const char* bandName(int b) { return LISTEN_NAME[b]; }
+uint32_t gateAt = 0;
+uint32_t lvlStart = 0, lvlLast = 0, lvlSaid[LISTEN_N] = {}; int16_t lvlTop = -127; bool edgeSaid = false;
 // fw 2.38: OOK for remotes and fobs, 2-FSK (about 25 kHz deviation) for tire sensors; same async output on GDO0
 void ccListen(int b) {
     ccStrobe(0x36);
     ccWrite(0x12, b == 2 ? 0x00 : 0x30);                               // MDMCFG2: 2-FSK or OOK, no sync word
     ccWrite(0x15, 0x40);                                               // DEVIATN: 25.4 kHz
-    ccBand(b == 1 ? 433920 : 315000);
+    ccBand(LISTEN_KHZ[b]);
+    lvlStart = 0; lvlTop = -127; edgeSaid = false;
 }
 // tire sensors repeat each reading several times: one line per sensor every 30 s
 struct TireSeen { uint32_t id; uint32_t at; } tireSeen[8]; int tireNext = 0;
@@ -104,14 +116,27 @@ bool ccPoll(char* line, size_t cap) {
                 snprintf(line, cap, "TDD1,tpms,%08lX,%d,%d,%d", (unsigned long)t.id, (int)(t.psi * 10 + 0.5f), t.tempC, (int)r); return true; }
             return false;
         }
-        if (SubGhz::decodeFixed(buf, n, c)) { snprintf(line, cap, "TDD1,rf,code,%s,%06lX,%d", bandName(listenBand), (unsigned long)c.code, (int)r); return true; }
+        if (SubGhz::decodeFixed(buf, n, c)) { edgeSaid = true; snprintf(line, cap, "TDD1,rf,code,%s,%06lX,%d", bandName(listenBand), (unsigned long)c.code, (int)r); return true; }
         // a fob: only a real signal, not the receiver's own noise
-        if (r > -80 && SubGhz::fobBurst(buf, n)) { snprintf(line, cap, "TDD1,rf,fob,%s,%d", bandName(listenBand), (int)r); return true; }
+        if (r > -80 && SubGhz::fobBurst(buf, n)) { edgeSaid = true; lvlSaid[listenBand] = now; snprintf(line, cap, "TDD1,rf,fob,%s,%d", bandName(listenBand), (int)r); return true; }
     }
     if (now - peekAt >= 20) {   // fw 2.36 (timing): the level every 20 ms, so a short press's peak is caught
         peekAt = now; const int16_t v = ccRssi();
         if (v > peakR) peakR = v;
         if (v > SubGhz::BUSY_DBM) busyAt = now;
+        // 0.0.44b (Gemini detector row 102): the receiver isn't squelched, so its own noise toggles the data pin all the
+        // time and fills the edge buffer before a press starts; while the level sits near the floor the buffer is
+        // emptied, so a real press is captured from its start (remotes repeat their code, so the first 20 ms lost is fine)
+        if (v > SubGhz::EDGE_GATE_DBM) gateAt = now;
+        else if (now - gateAt > 60) { noInterrupts(); rf.n = 0; interrupts(); }
+        // 0.0.44b: a burst by level: above FOB_LEVEL_DBM for 40 ms to 3 s, then quiet for 150 ms, is a press (any
+        // modulation); not when the edge decoder already named it, and at most one every 2 s per band
+        if (v > SubGhz::FOB_LEVEL_DBM) { if (!lvlStart) { lvlStart = now; lvlTop = -127; } lvlLast = now; if (v > lvlTop) lvlTop = v; }
+        else if (lvlStart && now - lvlLast >= 150) {
+            const uint32_t len = lvlLast - lvlStart; const bool said = edgeSaid; lvlStart = 0; edgeSaid = false;
+            if (len >= 40 && len <= 3000 && !said && now - lvlSaid[listenBand] >= 2000) {
+                lvlSaid[listenBand] = now; snprintf(line, cap, "TDD1,rf,fob,%s,%d", bandName(listenBand), (int)lvlTop); return true; }
+        }
     }
     if (now - sampleAt >= 125) {   // a held strong carrier: key fob jamming
         sampleAt = now; const int16_t r = ccRssi();
@@ -136,7 +161,7 @@ bool ccPoll(char* line, size_t cap) {
     // fw 2.36 (timing): a band is left only when it's quiet, so a press isn't cut off halfway (at most 6 s on one band,
     // so a held carrier can't keep the other band from being heard; the jam watch reports that one)
     if (now - bandAt >= 2500 && (!busyNow || now - bandAt >= 6000)) {
-        bandAt = now; listenBand = (listenBand + 1) % 3; ccListen(listenBand); rf.n = 0; peakR = -127;
+        bandAt = now; listenBand = (listenBand + 1) % LISTEN_N; ccListen(listenBand); rf.n = 0; peakR = -127;
     }
     return false;
 }

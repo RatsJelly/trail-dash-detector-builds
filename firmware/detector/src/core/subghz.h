@@ -35,6 +35,10 @@ struct CarrierWatch { int streak = 0; bool feed(int16_t dbm) { streak = dbm >= J
 
 /** A band counts as busy in a sweep when its level tops this. */
 constexpr int BUSY_DBM = -75;
+/** 0.0.44b: a press caught by its level alone (any modulation) must top this. */
+constexpr int FOB_LEVEL_DBM = -70;
+/** 0.0.44b: edges are kept only while the level tops this (the idle floor reads -100 to -113). */
+constexpr int EDGE_GATE_DBM = -92;
 
 /** The CC1101's RSSI register byte as dBm (datasheet: offset 74). */
 inline int16_t rssiDbm(uint8_t raw) { return (int16_t)((raw >= 128 ? (int)raw - 256 : (int)raw) / 2 - 74); }

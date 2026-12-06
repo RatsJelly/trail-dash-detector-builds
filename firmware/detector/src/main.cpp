@@ -158,6 +158,7 @@ void powerOff(bool lowBatt = false);     // fw 2.69: the power button (defined a
 volatile uint8_t powerAsk = 0;   // 1 = off (deep sleep), 2 = restart
 void ownerSave();   // fw 2.34: used by RELAY in command()
 void ownPhoneRemember();   // 0.0.41b: the owner's phone's Bluetooth identity, kept through bond tidying
+void bondTidy(uint32_t now, bool force);   // 0.0.44b: used by the relay before it pairs
 void guestPhoneRemember();   // 0.0.41b: and each approved guest phone's
 void guestPhoneForget(uint32_t id, bool all);   // 0.0.42b (Gemini detector 101): a removed guest's phone isn't kept
 namespace ltx { void command(const char* c); }   // fw 2.35: texting
@@ -254,7 +255,7 @@ Page page = Page::DETECT;
 // v2.1.67: screens over the three pages (the tab bar stays, except while calibrating)
 enum class Over : uint8_t { NONE, DETAIL, SETTINGS, KNOWN, CAL, LEARN, PICK, NETS, QMENU, SOSASK, PAIR };   // 0.0.17b: the menu, its SOS question, pairing   // fw 2.66: NETS (Nearby Wi-Fi)   // fw 1.3: LEARN; fw 2.2: PICK (a gauge's picker)
 Over over = Over::NONE;
-const char* FW_VERSION = "0.0.43b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
+const char* FW_VERSION = "0.0.44b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
 char dashLine[96] = "";
 uint32_t dashAt = 0;
 // v2.1.54 (owner: the detector's Dash like the phone's): DASH2 / DASH3 carry the phone Dash's own readings
@@ -7367,6 +7368,7 @@ void relayTick(uint32_t now) {
     if (!want || !heard || now - seenAt > 60000 || now - tryAt < 30000 || (int32_t)(now - holdUntil) < 0) return;
     tryAt = now;
     if (!cl) { cl = NimBLEDevice::createClient(); cl->setConnectTimeout(3000); }
+    bondTidy(now, true);   // 0.0.44b: room for the relay's pairing before it's made, so the phone's is never pushed out
     CRUMB("relay.start");
     cmdc = nullptr; work = 1; workAt = now;
     if (xTaskCreatePinnedToCore(workRun, "relay", 6144, nullptr, 1, &workTask, 1) != pdPASS) { work = 0; workTask = nullptr; }
@@ -7470,10 +7472,13 @@ void guestPhoneForget(uint32_t id, bool all) {
     (void)id; (void)all;
 #endif
 }
-void bondTidy(uint32_t now) {
+// 0.0.44b (owner's 7:57 log: A435 and 090D each lost the phone's pairing ~11 min after pairing, "status 5", while the
+// detectors paired with each other for the Bluetooth relay): NimBLE keeps 3 pairings by default and, when full, drops
+// the OLDEST, which was the phone's. The store now holds 8 (build flag), and a relay attempt tidies first ([force]).
+void bondTidy(uint32_t now, bool force) {
 #ifndef TD_HOST
     static uint32_t at = 0;
-    if (at && now - at < 10000) return;
+    if (!force && at && now - at < 10000) return;
     at = now | 1;
     if (!ownPhoneLoaded) { Preferences pr; pr.begin("tdd", true); pr.getBytes("ownph", ownPhone, 6); pr.getBytes("gstph", guestPh, sizeof guestPh); pr.getBytes("gstid", guestPhId, sizeof guestPhId); pr.end(); ownPhoneLoaded = true; }
     if (!owner.claimed() || !idSet(ownPhone)) return;
@@ -7495,7 +7500,7 @@ void bondTidy(uint32_t now) {
         if (!dropped) break;
     }
 #else
-    (void)now;
+    (void)now; (void)force;
 #endif
 }
 
@@ -7930,7 +7935,7 @@ void loop() {
     static char cmdLine[200]; static uint8_t cmdLen = 0;
     const uint32_t now = millis();
     crumbRtc.loops++; CRUMB("loop");
-    CRUMB("bonds"); bondTidy(now);   // 0.0.41b: the owner's phone's pairing is never crowded out
+    CRUMB("bonds"); bondTidy(now, false);   // 0.0.41b: the owner's phone's pairing is never crowded out
 #ifndef TD_HOST
     if ((crumbRtc.loops & 63) == 0) crumbs::heap(crumbRtc, ESP.getFreeHeap());   // 0.0.7b
     {   // 0.0.25b (owner picked "Watch V4 free memory": Vehicle crashed at 37 KB): free, lowest and largest block every 5 min

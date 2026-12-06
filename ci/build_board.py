@@ -33,7 +33,7 @@ for root, _, files in os.walk(os.path.join(det, "src")):
         open(os.path.join(sk, "detector_main.cpp" if n == "main.cpp" else n), "w", encoding="utf-8").write(text)
 open(os.path.join(sk, "TrailDashDetector.ino"), "w").write("// Dash Detector: the code is in detector_main.cpp (built by ci/build_board.py).\n")
 open(os.path.join(sk, "build_opt.h"), "w").write("\n".join([
-    "-DCONFIG_BT_NIMBLE_MAX_CONNECTIONS=2", "-DCONFIG_BT_NIMBLE_ROLE_CENTRAL_DISABLED",
+    "-DCONFIG_BT_NIMBLE_MAX_CONNECTIONS=2", "-DCONFIG_BT_NIMBLE_MAX_BONDS=8", "-DCONFIG_BT_NIMBLE_ROLE_CENTRAL_DISABLED",
     "-DCONFIG_BT_NIMBLE_ROLE_PERIPHERAL_ENABLED=1", "-DCONFIG_BT_NIMBLE_ROLE_OBSERVER_ENABLED=1",
     "-DCONFIG_BT_NIMBLE_ROLE_BROADCASTER_ENABLED=1", "-Wno-deprecated-declarations"]) + "\n")
 open(os.path.join(sk, "otakey.h"), "w").write(f'#define TD_OTA_PUBKEY "{pub}"\n')

@@ -145,7 +145,10 @@ int sweepLine(char* out, size_t cap, int firstMhz, const int16_t* peak, int n);
  *  jammed meanwhile); after that the band must also be [JAM_OVER_FLOOR] dB above the quietest level heard lately. The
  *  quietest level creeps up 1 dB every [JAM_FLOOR_RISE] sweeps, so a move to a noisier spot is learned too. */
 constexpr int JAM_LEARN = 30;
-constexpr int JAM_LOUD_DBM = -60;
+// 0.0.44b (owner 7:43 AM: "Learn each detector's normal"; On me's 900 MHz band reads -52 to -57 dBm as its own normal,
+// so -60 flagged it while it was still learning, right after a reinstall): while learning, only a band 30 dB+ over a
+// typical floor (-45) counts; after that, [JAM_OVER_FLOOR] over this detector's own learned level, as before
+constexpr int JAM_LOUD_DBM = -45;
 /** 0.0.13b (owner 8:53 PM: "Do you think the 900 megahertz band is really this busy?"; log: two Heltec V4s side by side
  *  read the whole band flat at -61 to -73 dBm, wandering ~10 dB over half an hour, while the T-Embed's CC1101 beside
  *  them read 915/925 MHz at -110: that's the V4's own receive floor, not traffic). Its low dip was kept as the floor
