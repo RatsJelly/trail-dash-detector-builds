@@ -251,7 +251,7 @@ Page page = Page::DETECT;
 // v2.1.67: screens over the three pages (the tab bar stays, except while calibrating)
 enum class Over : uint8_t { NONE, DETAIL, SETTINGS, KNOWN, CAL, LEARN, PICK, NETS, QMENU, SOSASK, PAIR };   // 0.0.17b: the menu, its SOS question, pairing   // fw 2.66: NETS (Nearby Wi-Fi)   // fw 1.3: LEARN; fw 2.2: PICK (a gauge's picker)
 Over over = Over::NONE;
-const char* FW_VERSION = "0.0.37b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
+const char* FW_VERSION = "0.0.38b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
 char dashLine[96] = "";
 uint32_t dashAt = 0;
 // v2.1.54 (owner: the detector's Dash like the phone's): DASH2 / DASH3 carry the phone Dash's own readings
@@ -1083,7 +1083,11 @@ void histAdd(const char* line);   // fw 1.8 (below)
 namespace pairwin {
 void start(uint32_t now) {
     snprintf(code, sizeof code, "%06lu", (unsigned long)(rnd32() % 1000000UL));
-    NimBLEDevice::setSecurityPasskey((uint32_t)strtoul(code, nullptr, 10));
+    // 0.0.38b (owner 8:04 PM: code typed, "it pairs ... then ... lose connection"): NimBLE asks onPassKeyDisplay for the
+    // code only while the fixed passkey is the default 123456; with the code set here the callback never ran, so a real
+    // new pairing never counted as fresh (0.0.35b-0.0.37b refused every first claim). The fixed passkey stays the
+    // default and onPassKeyDisplay hands over the screen's code.
+    NimBLEDevice::setSecurityPasskey(123456);
     NimBLEDevice::setSecurityIOCap(BLE_HS_IO_DISPLAY_ONLY);
     NimBLEDevice::setSecurityAuth(true, true, true);
     open = true; authed = false; paired = false; fails = 0; until = (now + 120000) | 1; advKick = true;
@@ -1103,7 +1107,11 @@ int secsLeft(uint32_t now) { return open ? (int)((int32_t)(until - now) / 1000) 
 void rotate() {
     if (!open) return;
     snprintf(code, sizeof code, "%06lu", (unsigned long)(rnd32() % 1000000UL));
-    NimBLEDevice::setSecurityPasskey((uint32_t)strtoul(code, nullptr, 10));
+    // 0.0.38b (owner 8:04 PM: code typed, "it pairs ... then ... lose connection"): NimBLE asks onPassKeyDisplay for the
+    // code only while the fixed passkey is the default 123456; with the code set here the callback never ran, so a real
+    // new pairing never counted as fresh (0.0.35b-0.0.37b refused every first claim). The fixed passkey stays the
+    // default and onPassKeyDisplay hands over the screen's code.
+    NimBLEDevice::setSecurityPasskey(123456);
     redraw = true;
 }
 /** A pairing try that didn't use the code: new code; the window closes after 3. */
