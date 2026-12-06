@@ -17,6 +17,13 @@ int main() {
     check(!n.sentence("$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47") && n.fix().sats == 8, "GGA: satellites");
     check(n.sentence("$GPRMC,123520,V,,,,,,,230394,,*39") && !n.fix().valid, "lost fix reported once");
     check(!n.sentence("$GPRMC,123520,V,,,,,,,230394,,*39"), "still no fix: no change");
+    // fw 0.0.34b (owner 4:40 PM: Detector 1381 "has a GPS module", the app said none): a module talking with no fix yet
+    // (indoors: RMC 'V', empty GGA) still counts as heard
+    { Nmea m; const uint32_t before = m.heard();
+      feedAll(m, "$GNGGA,,,,,,0,00,25.5,,,,,,*64\r\n$GNRMC,,V,,,,,,,,,,N*4D\r\n");
+      check(m.heard() == before + 2 && !m.fix().valid, "no fix yet: the module still counts as heard");
+      feedAll(m, "$GNRMC,,V,,,,,,,,,,N*00\r\n");
+      check(m.heard() == before + 2, "a bad checksum isn't counted as heard"); }
     double v;
     check(nmeaCoord("3345.1234", 'S', v) && near(v, -(33 + 45.1234 / 60)), "south is negative");
     check(nmeaCoord("11800.5", 'W', v) && near(v, -(118 + 0.5 / 60)), "west is negative");

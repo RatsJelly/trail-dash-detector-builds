@@ -53,6 +53,7 @@ bool Nmea::sentence(const char* s) {
     uint8_t sum = 0;
     for (const char* p = s + 1; p < star; p++) sum ^= (uint8_t)*p;
     if (sum != (uint8_t)(hex(star[1]) * 16 + hex(star[2]))) return false;
+    heard_++;   // fw 0.0.34b: a good sentence, fix or not
     char name[8]; if (!field(s, 0, name, sizeof name) || strlen(name) != 6) return false;
     const char* type = name + 3;
     char f[24], h[4];

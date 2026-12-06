@@ -24,7 +24,7 @@ frrect 6 154 308 26 7 8419
 text 16 167 2 3 63389	Calibrate touch
 text 292 167 2 5 60813	
 tri 298 162 298 172 304 167 44306
-text 8 190 1 3 44306	TD-1AAB  fw 0.0.33b  no microSD  start 0
+text 8 190 1 3 44306	TD-1AAB  fw 0.0.34b  no microSD  start 0
 text 312 203 1 5 25290	CYD 2.8" ILI9341
 fcircle 11 203 3 28139
 text 20 203 1 3 44306	Connected to Trail Dash

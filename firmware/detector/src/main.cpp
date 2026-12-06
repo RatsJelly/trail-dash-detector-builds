@@ -251,7 +251,7 @@ Page page = Page::DETECT;
 // v2.1.67: screens over the three pages (the tab bar stays, except while calibrating)
 enum class Over : uint8_t { NONE, DETAIL, SETTINGS, KNOWN, CAL, LEARN, PICK, NETS, QMENU, SOSASK, PAIR };   // 0.0.17b: the menu, its SOS question, pairing   // fw 2.66: NETS (Nearby Wi-Fi)   // fw 1.3: LEARN; fw 2.2: PICK (a gauge's picker)
 Over over = Over::NONE;
-const char* FW_VERSION = "0.0.33b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
+const char* FW_VERSION = "0.0.34b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
 char dashLine[96] = "";
 uint32_t dashAt = 0;
 // v2.1.54 (owner: the detector's Dash like the phone's): DASH2 / DASH3 carry the phone Dash's own readings
@@ -4177,7 +4177,13 @@ void gpsTick(uint32_t now) {
         if (resting) { while (gpsSer.available() > 0) gpsSer.read(); gpsStateTick(now); return; }
     }
 #endif
-    for (int k = 0; k < 256 && gpsSer.available() > 0; k++) if (nmea.feed((char)gpsSer.read())) { gpsSeenAt = now; if (nmea.fix().valid) gpsFixAt = now; }
+    // fw 0.0.34b (owner 4:40 PM: Detector 1381 "has a GPS module" but showed none): any good sentence means the module is
+    // there, not only a fix change; indoors with no fix it used to read as no module at all
+    for (int k = 0; k < 256 && gpsSer.available() > 0; k++) {
+        const uint32_t h = nmea.heard();
+        if (nmea.feed((char)gpsSer.read()) && nmea.fix().valid) gpsFixAt = now;
+        if (nmea.heard() != h) gpsSeenAt = now;
+    }
     gpsStateTick(now);
     const GpsFix& f = nmea.fix();
     if (!f.valid || now - gpsFixAt > 5000) return;

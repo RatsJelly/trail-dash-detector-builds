@@ -12,11 +12,13 @@ public:
     /** One character from the GPS. True when a sentence just changed the fix (a valid RMC, or a lost fix). */
     bool feed(char c);
     const GpsFix& fix() const { return fix_; }
+    /** fw 0.0.34b: how many whole sentences with a good checksum have come in (any type, fix or not): the module is talking. */
+    uint32_t heard() const { return heard_; }
     /** Parses one whole sentence ("$GNRMC,...*hh"); same result as feeding it. */
     bool sentence(const char* s);
 private:
     GpsFix fix_;
-    char buf_[100]; size_t len_ = 0; bool in_ = false;
+    char buf_[100]; size_t len_ = 0; bool in_ = false; uint32_t heard_ = 0;
 };
 
 /** "ddmm.mmmm" / "dddmm.mmmm" and N/S/E/W to signed degrees; false when empty or malformed. */
