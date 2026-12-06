@@ -16,7 +16,7 @@ struct NimBLECharacteristicCallbacks { virtual void onWrite(NimBLECharacteristic
 struct NimBLECharacteristic { void setCallbacks(NimBLECharacteristicCallbacks*){} std::string simValue; NimBLEAttValue getValue(){ return {simValue}; } void notify(const uint8_t*, size_t, uint16_t = 0xFFFF){} };
 struct NimBLEService { NimBLECharacteristic* createCharacteristic(const char*, int, int=0){ return new NimBLECharacteristic; } void start(){} };
 struct NimBLEServer;
-struct NimBLEServerCallbacks { virtual void onConnect(NimBLEServer*, NimBLEConnInfo&) {} virtual void onDisconnect(NimBLEServer*, NimBLEConnInfo&, int) {} virtual void onAuthenticationComplete(NimBLEConnInfo&) {} virtual ~NimBLEServerCallbacks(){} };
+struct NimBLEServerCallbacks { virtual void onConnect(NimBLEServer*, NimBLEConnInfo&) {} virtual void onDisconnect(NimBLEServer*, NimBLEConnInfo&, int) {} virtual void onAuthenticationComplete(NimBLEConnInfo&) {} virtual uint32_t onPassKeyDisplay() { return 0; } virtual ~NimBLEServerCallbacks(){} };
 struct NimBLEServer { void setCallbacks(NimBLEServerCallbacks*, bool){} void advertiseOnDisconnect(bool){} bool start(){ return true; } NimBLEService* createService(const char*){ return new NimBLEService; } uint16_t getPeerMTU(uint16_t){ return 185; } bool disconnect(uint16_t){ return true; } bool updateConnParams(uint16_t,uint16_t,uint16_t,uint16_t,uint16_t){ return true; } };
 struct NimBLEAdvertisementData { void setFlags(int){} void setCompleteServices(NimBLEUUID){} void setName(const char*){} };
 struct NimBLEAdvertising { bool stop(){ return true; } void setAdvertisementData(NimBLEAdvertisementData){} void setScanResponseData(NimBLEAdvertisementData){} void enableScanResponse(bool){}

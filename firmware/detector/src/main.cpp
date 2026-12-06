@@ -251,7 +251,7 @@ Page page = Page::DETECT;
 // v2.1.67: screens over the three pages (the tab bar stays, except while calibrating)
 enum class Over : uint8_t { NONE, DETAIL, SETTINGS, KNOWN, CAL, LEARN, PICK, NETS, QMENU, SOSASK, PAIR };   // 0.0.17b: the menu, its SOS question, pairing   // fw 2.66: NETS (Nearby Wi-Fi)   // fw 1.3: LEARN; fw 2.2: PICK (a gauge's picker)
 Over over = Over::NONE;
-const char* FW_VERSION = "0.0.34b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
+const char* FW_VERSION = "0.0.35b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
 char dashLine[96] = "";
 uint32_t dashAt = 0;
 // v2.1.54 (owner: the detector's Dash like the phone's): DASH2 / DASH3 carry the phone Dash's own readings
@@ -861,6 +861,11 @@ void advStart(bool fast) {
 // 0.0.27b (owner 9:2x AM, picked "Require the passkey always": three erased detectors were claimed this morning with no
 // numbers): an unclaimed detector that can show a code takes a claim only over a link paired with that code
 volatile bool linkMitm = false;
+// 0.0.35b (owner 5:44 PM: "I forgot phone on the detectors but I never had to enter a pin to login"): a MITM-protected
+// link can come from an older pairing the phone still holds; the first claim now needs a code typed on this link.
+// [linkFresh]: this main link was paired just now with the code on the screen (onPassKeyDisplay ran for it).
+volatile bool linkFresh = false;
+volatile uint32_t passkeyAt = 0;   // when Bluetooth last asked for the on-screen code (a new pairing, not a reconnect)
 namespace pairwin {
 bool open = false, paired = false; uint32_t until = 0; char code[8] = ""; volatile bool authed = false;
 uint8_t fails = 0;   // 0.0.32b: pairing tries without the code while the window is open
@@ -961,7 +966,7 @@ void linkConnect(NimBLEServer* s, const LinkEv& c) {
     CRUMB("lc.block");
     if (owner.claimed() && strikes::blocked(c.addr, millis())) { s->disconnect(c.h); return; }   // fw 2.25
     CRUMB("lc.main");
-    strikes::cur = c.addr; connGen++; linkSecure = false; linkMitm = false;
+    strikes::cur = c.addr; connGen++; linkSecure = false; linkMitm = false; linkFresh = false; passkeyAt = 0;
     memcpy(mainId, c.id, 6);   // 0.0.7b: who holds the main link (for ownerReturning)
     connHandle = c.h; connected = true; redraw = true; sosRedraw = true;
     {   // fw 2.18: a fresh challenge for this connection; until it's answered the phone gets nothing
@@ -1001,7 +1006,7 @@ void linkAuth(const LinkEv& c) {   // fw 2.26
             gslot::drop = false; gslot::s = Guests::Session();
             strikes::cur = a; connGen++; memcpy(mainId, c.id, 6); connHandle = c.h; connected = true; redraw = true; sosRedraw = true;
             uint8_t n[16]; for (int i = 0; i < 16; i += 4) { const uint32_t r = rnd32(); memcpy(n + i, &r, 4); }
-            owner.onConnect(n); linkMitm = c.mitm; owner.setGate(needsCode() && !linkMitm);   // 0.0.32b
+            owner.onConnect(n); linkMitm = c.mitm; linkFresh = false; owner.setGate(needsCode());   // 0.0.32b; 0.0.35b: a returning link brings no fresh code
             linkSecure = true;
             const uint32_t t = millis(); authHelloAt = (t + 300) | 1; authDeadline = (t + 6000) | 1;
             picksDueAt = t + 1500; if (!picksDueAt) picksDueAt = 1;
@@ -1023,7 +1028,10 @@ void linkAuth(const LinkEv& c) {   // fw 2.26
     // the window closes after 3
     if (pairwin::open && (!c.enc || !c.mitm)) pairwin::failed();
     if (!c.enc) return;   // not encrypted: secureDeadline drops it
-    linkMitm = c.mitm; owner.setGate(needsCode() && !linkMitm);   // 0.0.32b: per main link
+    linkMitm = c.mitm;
+    // 0.0.35b: the code counts only if it was asked for during this link's pairing, with the pairing window open
+    linkFresh = c.mitm && pairwin::open && passkeyAt && (int32_t)(millis() - passkeyAt) < 120000;
+    owner.setGate(needsCode() && !linkFresh);   // 0.0.32b: per main link
     { bool any = false; for (int i = 0; i < 6; i++) if (c.id[i]) { any = true; break; } if (any) memcpy(mainId, c.id, 6); }   // 0.0.20b: the resolved identity
     linkSecure = true; secureDeadline = 0;
     const uint32_t t = millis(); authHelloAt = (t + 300) | 1; authDeadline = (t + 6000) | 1;   // fw 2.25: 6 s (was 15)
@@ -1037,7 +1045,7 @@ void linkDisconnect(const LinkEv& c) {
         gslot::drop = false; gslot::s = Guests::Session(); redraw = true; advKick = true; return;
     }
     if (connected && c.h != connHandle) return;   // fw 2.18: the second phone we turned away
-    connected = false; connHandle = 0xFFFF; redraw = true; connGen++; linkSecure = false; secureDeadline = 0; linkMitm = false;
+    connected = false; connHandle = 0xFFFF; redraw = true; connGen++; linkSecure = false; secureDeadline = 0; linkMitm = false; linkFresh = false;
     owner.onDisconnect(); authHelloAt = 0; authDeadline = 0; dropLink = false;
     if (ota.running()) { ota.cancel(); NimBLEDevice::getScan()->start(0, false, false); }   // fw 2.20: a half update is thrown away
     // fw 2.32 (owner): camp watch keeps running while the phone is away (it was off until the phone came back);
@@ -1055,9 +1063,15 @@ class ServerCb : public NimBLEServerCallbacks {
     void onAuthenticationComplete(NimBLEConnInfo& c) override {
         crumbs::put(crumbRtc.cb, "secured");
         LinkEv e{}; e.type = LE_AUTH; e.h = c.getConnHandle(); e.enc = c.isEncrypted(); e.mitm = c.isAuthenticated(); memcpy(e.id, c.getIdAddress().getVal(), 6); linkPost(e);
-        if (pairwin::open && c.isAuthenticated()) pairwin::authed = true;   // 0.0.17b: paired with the screen's code
+        if (pairwin::open && c.isAuthenticated() && passkeyAt) pairwin::authed = true;   // 0.0.17b: paired with the screen's code (0.0.35b: a new pairing)
         // 0.0.32b (blind review 7a): linkMitm is set for the main link only, in linkAuth (it was one flag any link changed)
         crumbs::put(crumbRtc.cb, "secured.ok");   // 0.0.25b
+    }
+    /** 0.0.35b: Bluetooth asks for the code to show only for a new pairing (never for a reconnect with a stored pairing):
+     *  the mark that a code was used on this link. Returns the code on the screen. */
+    uint32_t onPassKeyDisplay() override {
+        passkeyAt = millis() | 1;
+        return pairwin::open ? (uint32_t)strtoul(pairwin::code, nullptr, 10) : 0;
     }
     void onDisconnect(NimBLEServer*, NimBLEConnInfo& c, int) override {
         crumbs::put(crumbRtc.cb, "disconnect");
@@ -7157,8 +7171,11 @@ void phoneCommand(const char* c) {
     if (moveToGuest(c)) return;   // fw 2.40
     // 0.0.27b: the first claim needs the on-screen code (Menu > Pair a phone) on boards with a screen; a board with no
     // screen can't show one, so it claims as before
-    if (strncmp(c, "CLAIMX ", 7) == 0 && !owner.claimed() && !linkMitm) {
-        if (needsCode()) { sendToPhone("TDD1,auth,needpair"); histAdd("TDD1,auth,needpair"); return; }
+    if (strncmp(c, "CLAIMX ", 7) == 0 && !owner.claimed()) {
+        // 0.0.35b: why a first claim was let through or not, for the phone's debug log (no secrets in it)
+        char g[48]; snprintf(g, sizeof g, "TDD1,auth,gate,%d,%d,%d,%d", needsCode() ? 1 : 0, linkMitm ? 1 : 0, linkFresh ? 1 : 0, pairwin::open ? 1 : 0);
+        sendToPhone(g); histAdd(g);
+        if (!linkFresh && needsCode()) { sendToPhone("TDD1,auth,needpair"); histAdd("TDD1,auth,needpair"); return; }
     }
     char ax[160];   // fw 2.26: CLAIMX's answer (the detector's public key)
     switch (owner.command(c, ax, sizeof ax)) {
@@ -7378,6 +7395,7 @@ void authTick(uint32_t now) {
 /** The button held 5 s within 1 minute of power-up (fw 2.69, owner; was 10 s): forget the paired phone (for a lost or replaced phone). */
 void ownerReset() {
     owner.clear(); ownerSave(); dropLink = connected; guests.clear(); guestSave(); guestDrop(nullptr); NimBLEDevice::deleteAllBonds();   // fw 2.40: guests go too   // fw 2.26: the old phone's link keys go too
+    bondsClearAt = (millis() + 2000) | 1;   // 0.0.35b: and again once the phone's link has dropped (a pairing made while it was still up is gone too)
     Serial.println("TDD1,auth,cleared"); histAdd("TDD1,pair,cleared,button");
 #if TD_HAS_OLED
     if (!TD_HAS_DISPLAY) { oledShowNow(); uiNotice("Pairing cleared", "Phone pairing cleared", "Connect Trail Dash"); oledPush(); delay(2500); return; }
