@@ -159,6 +159,7 @@ volatile uint8_t powerAsk = 0;   // 1 = off (deep sleep), 2 = restart
 void ownerSave();   // fw 2.34: used by RELAY in command()
 void ownPhoneRemember();   // 0.0.41b: the owner's phone's Bluetooth identity, kept through bond tidying
 void guestPhoneRemember();   // 0.0.41b: and each approved guest phone's
+void guestPhoneForget(uint32_t id, bool all);   // 0.0.42b (Gemini detector 101): a removed guest's phone isn't kept
 namespace ltx { void command(const char* c); }   // fw 2.35: texting
 namespace ltx { void guestSos(const char* c, const char* name); bool floraHears(uint32_t n); }   // fw 2.96, 2.99
 namespace ltx { bool fleetPosOn(); void fleetPosSet(bool on); void fleetSos(); }   // 0.0.17b: the screen menu
@@ -7111,7 +7112,7 @@ bool ownerGuestCommand(const char* c) {
         const uint32_t id = all ? 0 : (uint32_t)strtoul(c + 9, nullptr, 16);
         const bool hisNow = guestOn() && (all || guests.at(gslot::s.slot).id == id);
         if (all) guests.clear(); else guests.remove(id);
-        guestSave();
+        guestSave(); guestPhoneForget(id, all);
         if (hisNow) guestDrop("TDD1,guest,bye");
         return ownerGuestCommand("GUESTS?");
     }
@@ -7427,6 +7428,7 @@ uint8_t ownPhone[6] = {0};
 static bool ownPhoneLoaded = false;
 /** 0.0.41b (owner 11:40 PM picked "Keep guests too"): approved guest phones' identities (up to 4) are kept as well. */
 uint8_t guestPh[4][6] = {{0}};
+uint32_t guestPhId[4] = {0};   // 0.0.42b: which guest each kept phone belongs to (NVS "gstid")
 static bool idSet(const uint8_t* v) { for (int i = 0; i < 6; i++) if (v[i]) return true; return false; }
 void ownPhoneRemember() {
 #ifndef TD_HOST
@@ -7440,9 +7442,24 @@ void guestPhoneRemember() {
     if (!server || gslot::h == 0xFFFF) return;
     const uint8_t* v = server->getPeerInfoByHandle(gslot::h).getIdAddress().getVal();
     if (!idSet(v)) return;
-    for (int i = 0; i < 4; i++) if (memcmp(guestPh[i], v, 6) == 0) return;
+    const uint32_t gid = guests.at(gslot::s.slot).id;
+    for (int i = 0; i < 4; i++) if (memcmp(guestPh[i], v, 6) == 0) { if (guestPhId[i] == gid) return; guestPhId[i] = gid; goto save; }
     memmove(guestPh[1], guestPh[0], 3 * 6); memcpy(guestPh[0], v, 6);   // newest first; the oldest of 4 makes room
-    Preferences pr; pr.begin("tdd", false); pr.putBytes("gstph", guestPh, sizeof guestPh); pr.end();
+    memmove(&guestPhId[1], &guestPhId[0], 3 * sizeof(uint32_t)); guestPhId[0] = gid;
+save:
+    { Preferences pr; pr.begin("tdd", false); pr.putBytes("gstph", guestPh, sizeof guestPh); pr.putBytes("gstid", guestPhId, sizeof guestPhId); pr.end(); }
+#endif
+}
+/** 0.0.42b (Gemini detector 101): GUESTDEL drops the removed guest's (or every guest's) phone from the kept list, so
+ *  bondTidy can let its pairing go. Phones kept by 0.0.41b (no guest id saved) go on GUESTDEL all. */
+void guestPhoneForget(uint32_t id, bool all) {
+#ifndef TD_HOST
+    if (!ownPhoneLoaded) { Preferences pr; pr.begin("tdd", true); pr.getBytes("ownph", ownPhone, 6); pr.getBytes("gstph", guestPh, sizeof guestPh); pr.getBytes("gstid", guestPhId, sizeof guestPhId); pr.end(); ownPhoneLoaded = true; }
+    bool changed = false;
+    for (int i = 0; i < 4; i++) if (idSet(guestPh[i]) && (all || guestPhId[i] == id)) { memset(guestPh[i], 0, 6); guestPhId[i] = 0; changed = true; }
+    if (changed) { Preferences pr; pr.begin("tdd", false); pr.putBytes("gstph", guestPh, sizeof guestPh); pr.putBytes("gstid", guestPhId, sizeof guestPhId); pr.end(); }
+#else
+    (void)id; (void)all;
 #endif
 }
 void bondTidy(uint32_t now) {
@@ -7450,7 +7467,7 @@ void bondTidy(uint32_t now) {
     static uint32_t at = 0;
     if (at && now - at < 10000) return;
     at = now | 1;
-    if (!ownPhoneLoaded) { Preferences pr; pr.begin("tdd", true); pr.getBytes("ownph", ownPhone, 6); pr.getBytes("gstph", guestPh, sizeof guestPh); pr.end(); ownPhoneLoaded = true; }
+    if (!ownPhoneLoaded) { Preferences pr; pr.begin("tdd", true); pr.getBytes("ownph", ownPhone, 6); pr.getBytes("gstph", guestPh, sizeof guestPh); pr.getBytes("gstid", guestPhId, sizeof guestPhId); pr.end(); ownPhoneLoaded = true; }
     if (!owner.claimed() || !idSet(ownPhone)) return;
     for (int guard = 0; guard < 16 && NimBLEDevice::getNumBonds() > 2; guard++) {
         bool dropped = false;
@@ -7476,7 +7493,7 @@ void bondTidy(uint32_t now) {
 
 /** The button held 5 s within 1 minute of power-up (fw 2.69, owner; was 10 s): forget the paired phone (for a lost or replaced phone). */
 void ownerReset() {
-    memset(ownPhone, 0, 6); memset(guestPh, 0, sizeof guestPh); { Preferences pr; pr.begin("tdd", false); pr.remove("ownph"); pr.remove("gstph"); pr.end(); }   // 0.0.41b
+    memset(ownPhone, 0, 6); memset(guestPh, 0, sizeof guestPh); memset(guestPhId, 0, sizeof guestPhId); { Preferences pr; pr.begin("tdd", false); pr.remove("ownph"); pr.remove("gstph"); pr.remove("gstid"); pr.end(); }   // 0.0.41b
     owner.clear(); ownerSave(); dropLink = connected; guests.clear(); guestSave(); guestDrop(nullptr); NimBLEDevice::deleteAllBonds();   // fw 2.40: guests go too   // fw 2.26: the old phone's link keys go too
     bondsClearAt = (millis() + 2000) | 1;   // 0.0.35b: and again once the phone's link has dropped (a pairing made while it was still up is gone too)
     Serial.println("TDD1,auth,cleared"); histAdd("TDD1,pair,cleared,button");
