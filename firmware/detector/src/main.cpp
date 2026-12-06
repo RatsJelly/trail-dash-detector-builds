@@ -157,6 +157,8 @@ void powerOff(bool lowBatt = false);     // fw 2.69: the power button (defined a
 // the owner's phone (command() is only reached on the owner's proven link or USB), done from loop(), never mid-callback
 volatile uint8_t powerAsk = 0;   // 1 = off (deep sleep), 2 = restart
 void ownerSave();   // fw 2.34: used by RELAY in command()
+void ownPhoneRemember();   // 0.0.41b: the owner's phone's Bluetooth identity, kept through bond tidying
+void guestPhoneRemember();   // 0.0.41b: and each approved guest phone's
 namespace ltx { void command(const char* c); }   // fw 2.35: texting
 namespace ltx { void guestSos(const char* c, const char* name); bool floraHears(uint32_t n); }   // fw 2.96, 2.99
 namespace ltx { bool fleetPosOn(); void fleetPosSet(bool on); void fleetSos(); }   // 0.0.17b: the screen menu
@@ -251,7 +253,7 @@ Page page = Page::DETECT;
 // v2.1.67: screens over the three pages (the tab bar stays, except while calibrating)
 enum class Over : uint8_t { NONE, DETAIL, SETTINGS, KNOWN, CAL, LEARN, PICK, NETS, QMENU, SOSASK, PAIR };   // 0.0.17b: the menu, its SOS question, pairing   // fw 2.66: NETS (Nearby Wi-Fi)   // fw 1.3: LEARN; fw 2.2: PICK (a gauge's picker)
 Over over = Over::NONE;
-const char* FW_VERSION = "0.0.40b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
+const char* FW_VERSION = "0.0.41b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
 char dashLine[96] = "";
 uint32_t dashAt = 0;
 // v2.1.54 (owner: the detector's Dash like the phone's): DASH2 / DASH3 carry the phone Dash's own readings
@@ -7123,7 +7125,7 @@ void guestCommand(const char* c) {
         }
         char ax[160];
         switch (guests.command(s, c, rnd32() | 1, millis(), ax, sizeof ax)) {
-            case Guests::Do::OK: gslot::deadline = 0; guestUp(); return;
+            case Guests::Do::OK: gslot::deadline = 0; guestUp(); guestPhoneRemember(); return;
             case Guests::Do::WAIT: notifyTo(h, ax); notifyTo(h, "TDD1,auth,guestwait"); gslot::deadline = 0; guestAsk(); return;
             case Guests::Do::DENIED: guestDrop("TDD1,auth,denied"); strikes::add(millis(), gslot::addr); return;
             case Guests::Do::NOT_MINE: return;   // nothing before it's proven
@@ -7228,13 +7230,13 @@ void phoneCommand(const char* c) {
             // that only says "ok" is caught by the app
             uint8_t pn[16]; char ok[64] = "TDD1,auth,ok";
             if (strncmp(c, "AUTH ", 5) == 0 && strlen(c) >= 5 + 32 + 1 + 32 && c[5 + 32] == ' ' && hexBytes(c + 5 + 33, pn, 16)) owner.detProof(pn, ok, sizeof ok);
-            sendToPhone(ok); authDeadline = 0; picksDueAt = 0; boardLine(true); }   // fw 2.20
+            sendToPhone(ok); authDeadline = 0; picksDueAt = 0; boardLine(true); ownPhoneRemember(); }   // fw 2.20; 0.0.41b
             guestAsk();   // fw 2.40: a guest waiting to join
 #if TD_HAS_MESH
             meshHelloAt = (millis() + 300) | 1;   // what it missed while unproven
 #endif
             return;
-        case OwnerLock::Do::CLAIMED: ownerSave(); if (ax[0]) sendToPhone(ax); sendToPhone("TDD1,auth,ok"); authDeadline = 0; boardLine(true);
+        case OwnerLock::Do::CLAIMED: ownerSave(); if (ax[0]) sendToPhone(ax); sendToPhone("TDD1,auth,ok"); authDeadline = 0; boardLine(true); ownPhoneRemember();
             Serial.println("TDD1,auth,claimed"); histAdd("TDD1,pair,claimed");
 #if TD_HAS_MESH
             meshHelloAt = (millis() + 300) | 1;
@@ -7409,8 +7411,65 @@ void authTick(uint32_t now) {
     if (authDeadline && owner.claimed() && !owner.linesOk() && (int32_t)(now - authDeadline) >= 0) { authDeadline = 0; dropLink = true; strikes::add(now); }
     if (dropLink) { dropLink = false; if (server && connHandle != 0xFFFF) server->disconnect(connHandle); }
 }
+/** 0.0.41b (owner 11:28-11:32 PM logs: 090D at 23:27:21 and 1381 at 23:28:18 closed the phone's link and had lost its
+ *  pairing a second later, while running, without Forget phone): with three detectors relaying each other, every
+ *  detector-to-detector link pairs too, and once the board's small Bluetooth pairing store is full NimBLE drops the oldest
+ *  pairing (and its connection) to make room, which can be the owner's phone. The owner's phone's identity is kept, and
+ *  every 10 s the other pairings (not connected right now) are dropped until two are left, so the store never fills. */
+uint8_t ownPhone[6] = {0};
+static bool ownPhoneLoaded = false;
+/** 0.0.41b (owner 11:40 PM picked "Keep guests too"): approved guest phones' identities (up to 4) are kept as well. */
+uint8_t guestPh[4][6] = {{0}};
+static bool idSet(const uint8_t* v) { for (int i = 0; i < 6; i++) if (v[i]) return true; return false; }
+void ownPhoneRemember() {
+#ifndef TD_HOST
+    if (!idSet(mainId) || memcmp(ownPhone, mainId, 6) == 0) return;
+    memcpy(ownPhone, mainId, 6); ownPhoneLoaded = true;
+    Preferences pr; pr.begin("tdd", false); pr.putBytes("ownph", ownPhone, 6); pr.end();
+#endif
+}
+void guestPhoneRemember() {
+#ifndef TD_HOST
+    if (!server || gslot::h == 0xFFFF) return;
+    const uint8_t* v = server->getPeerInfoByHandle(gslot::h).getIdAddress().getVal();
+    if (!idSet(v)) return;
+    for (int i = 0; i < 4; i++) if (memcmp(guestPh[i], v, 6) == 0) return;
+    memmove(guestPh[1], guestPh[0], 3 * 6); memcpy(guestPh[0], v, 6);   // newest first; the oldest of 4 makes room
+    Preferences pr; pr.begin("tdd", false); pr.putBytes("gstph", guestPh, sizeof guestPh); pr.end();
+#endif
+}
+void bondTidy(uint32_t now) {
+#ifndef TD_HOST
+    static uint32_t at = 0;
+    if (at && now - at < 10000) return;
+    at = now | 1;
+    if (!ownPhoneLoaded) { Preferences pr; pr.begin("tdd", true); pr.getBytes("ownph", ownPhone, 6); pr.getBytes("gstph", guestPh, sizeof guestPh); pr.end(); ownPhoneLoaded = true; }
+    if (!owner.claimed() || !idSet(ownPhone)) return;
+    for (int guard = 0; guard < 16 && NimBLEDevice::getNumBonds() > 2; guard++) {
+        bool dropped = false;
+        for (int i = 0; i < NimBLEDevice::getNumBonds(); i++) {
+            NimBLEAddress a = NimBLEDevice::getBondedAddress(i);
+            const uint8_t* v = a.getVal();
+            if (memcmp(v, ownPhone, 6) == 0) continue;   // the owner's phone: never
+            bool guest = false; for (int g = 0; g < 4; g++) if (idSet(guestPh[g]) && memcmp(v, guestPh[g], 6) == 0) guest = true;
+            if (guest) continue;   // an approved guest's phone: never either
+            bool linked = false;
+            if (server) for (int k = 0; k < server->getConnectedCount(); k++)
+                if (memcmp(server->getPeerInfo(k).getIdAddress().getVal(), v, 6) == 0) { linked = true; break; }
+            if (relay::cl && relay::cl->isConnected() && memcmp(relay::cl->getPeerAddress().getVal(), v, 6) == 0) linked = true;
+            if (linked) continue;
+            NimBLEDevice::deleteBond(a); histAdd("TDD1,pair,tidy"); dropped = true; break;
+        }
+        if (!dropped) break;
+    }
+#else
+    (void)now;
+#endif
+}
+
 /** The button held 5 s within 1 minute of power-up (fw 2.69, owner; was 10 s): forget the paired phone (for a lost or replaced phone). */
 void ownerReset() {
+    memset(ownPhone, 0, 6); memset(guestPh, 0, sizeof guestPh); { Preferences pr; pr.begin("tdd", false); pr.remove("ownph"); pr.remove("gstph"); pr.end(); }   // 0.0.41b
     owner.clear(); ownerSave(); dropLink = connected; guests.clear(); guestSave(); guestDrop(nullptr); NimBLEDevice::deleteAllBonds();   // fw 2.40: guests go too   // fw 2.26: the old phone's link keys go too
     bondsClearAt = (millis() + 2000) | 1;   // 0.0.35b: and again once the phone's link has dropped (a pairing made while it was still up is gone too)
     Serial.println("TDD1,auth,cleared"); histAdd("TDD1,pair,cleared,button");
@@ -7839,6 +7898,7 @@ void loop() {
     static char cmdLine[200]; static uint8_t cmdLen = 0;
     const uint32_t now = millis();
     crumbRtc.loops++; CRUMB("loop");
+    CRUMB("bonds"); bondTidy(now);   // 0.0.41b: the owner's phone's pairing is never crowded out
 #ifndef TD_HOST
     if ((crumbRtc.loops & 63) == 0) crumbs::heap(crumbRtc, ESP.getFreeHeap());   // 0.0.7b
     {   // 0.0.25b (owner picked "Watch V4 free memory": Vehicle crashed at 37 KB): free, lowest and largest block every 5 min
