@@ -606,6 +606,11 @@
 #define TD_HOLD_LOW_1 21           // backlight off
 #define TD_RESERVED_1 14           // fw 2.63 (Detector Gemini 54): the WS2812 LED ring and the IR emitter's enable are
 #define TD_RESERVED_2 2            // never claimed by button auto-learn (no pull-up put on them)
+// 0.0.43b (owner 6:20 AM video: 090D's menu stepping down on its own once connected; it had learned "17:page" on Dec 3
+// and Dec 5): GPIO 17 is driven by a board part, so its pulses turned pages. Left alone, and the knob and side key are
+// this board's buttons, so button auto-learn is off here
+#define TD_RESERVED_3 17
+#define TD_NO_KEY_LEARN 1
 #define TD_BOOT_PIN 0
 #define TD_SD_CS 13
 #define TD_SD_SCK 11

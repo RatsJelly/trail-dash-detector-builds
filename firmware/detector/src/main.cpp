@@ -254,7 +254,7 @@ Page page = Page::DETECT;
 // v2.1.67: screens over the three pages (the tab bar stays, except while calibrating)
 enum class Over : uint8_t { NONE, DETAIL, SETTINGS, KNOWN, CAL, LEARN, PICK, NETS, QMENU, SOSASK, PAIR };   // 0.0.17b: the menu, its SOS question, pairing   // fw 2.66: NETS (Nearby Wi-Fi)   // fw 1.3: LEARN; fw 2.2: PICK (a gauge's picker)
 Over over = Over::NONE;
-const char* FW_VERSION = "0.0.42b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
+const char* FW_VERSION = "0.0.43b";   // Dash Detector firmware numbering (own line from v2.1.67 of the app; built in the Trail Dash project chat with the app since fw 2.11)
 char dashLine[96] = "";
 uint32_t dashAt = 0;
 // v2.1.54 (owner: the detector's Dash like the phone's): DASH2 / DASH3 carry the phone Dash's own readings
@@ -4433,6 +4433,9 @@ const int8_t USED[] = {
 #ifdef TD_RESERVED_2
     TD_RESERVED_2,
 #endif
+#ifdef TD_RESERVED_3
+    TD_RESERVED_3,   // 0.0.43b
+#endif
 #ifdef TD_KNOB_A
     TD_KNOB_A, TD_KNOB_B,
 #endif
@@ -4921,6 +4924,9 @@ bool learnable(int p) {
 struct Watch { uint8_t phase = 0, presses = 0; bool bad = false; uint32_t at = 0; };
 Watch w[49]; uint32_t learnFrom = 0;
 void learnBegin() {
+#ifdef TD_NO_KEY_LEARN
+    learnFrom = 0; return;   // 0.0.43b: this board's own knob and keys are its buttons
+#endif
     for (int p = 0; p < 49; p++) { w[p] = Watch(); if (learnable(p)) pinMode(p, INPUT_PULLUP); }
     learnFrom = millis() + 300;   // the pull-ups settle; a pin still low then is something else
 }
@@ -4986,7 +4992,9 @@ bool apply(const char* a) {   // "<pin>:<job> ..."
 }
 void load() {
     Preferences pr; pr.begin("tdd", true); pr.getString("keys", saved, sizeof saved); pr.end();
-    if (saved[0] && !apply(saved)) { clear(); Serial.println("TDD1,keys,saved buttons not usable"); }
+    // 0.0.43b: saved buttons on a pin that's now off limits (the T-Embed's GPIO 17) are dropped for good, not just this boot
+    if (saved[0] && !apply(saved)) { clear(); saved[0] = 0; { Preferences pr; pr.begin("tdd", false); pr.remove("keys"); pr.end(); }
+        Serial.println("TDD1,keys,saved buttons not usable: cleared"); }
     learnBegin();   // fw 2.52
 #if defined(TD_KNOB_A)
     pinMode(TD_KNOB_A, INPUT_PULLUP); pinMode(TD_KNOB_B, INPUT_PULLUP);
