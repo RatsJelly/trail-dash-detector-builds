@@ -1,0 +1,28 @@
+{
+  "name": "Dash Detector (Heltec Vision Master T190)",
+  "version": "0.0.42b",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [
+        {
+          "path": "../firmware/vision_t190.bin",
+          "offset": 0
+        }
+      ]
+    }
+  ],
+  "board": "vision_t190",
+  "chip": "ESP32-S3",
+  "flash": 16777216,
+  "size": 16777216,
+  "sha256": "907b41ced471246e3193f04c6c817fedbeb5655f95c816d166186f8ffcb22371",
+  "ota": {
+    "path": "../firmware/vision_t190.ota.bin",
+    "size": 1576480,
+    "sha256": "e446bdd5a5376bfa8518c8ed11a185394d6269830cedb2ea4d358c4be7ddd3fe",
+    "sig": null,
+    "vsig": null
+  }
+}
