@@ -91,7 +91,11 @@ void OtaSession::signedDigest(const uint8_t hash[32], const char* version, uint8
 // v0.0.1b"): the stage counts first, then the numbers. Alpha: every version before the change ("3.04", two parts, no
 // letter) and anything ending in 'a'; beta: ending in 'b'; a release: three or more parts with no letter (later).
 // So 0.0.1b is newer than 3.04, and 1.0.0 newer than any beta.
+// 0.0.44b (owner Dec 6 8:13 AM: a product letter and a two-digit number, "D0.01", "D0.02" ... "D0.99", then "D1.00"):
+// a version that starts with a letter is the newest stage, after every 0.0.x beta
 static int stageOf(const char* v) {
+    while (*v == ' ') v++;
+    if ((*v >= 'A' && *v <= 'Z') || (*v >= 'a' && *v <= 'z')) return 3;
     int dots = 0; char last = 0;
     for (const char* p = v; *p; p++) { if (*p == '.') dots++; if (*p != ' ') last = *p; }
     if (last == 'a' || last == 'A') return 0;

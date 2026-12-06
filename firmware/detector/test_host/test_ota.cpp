@@ -114,6 +114,8 @@ int main() {
         check(x.command(cmd, 0, rep, sizeof rep) && !strcmp(rep, "TDD1,ota,error,version") && !a.begun, "an unknown stage letter: refused"); }
       { Mem a; OtaSession x(a, verifyTest, "0.0.5b"); snprintf(cmd, sizeof cmd, "OTA BEGIN 10 %s %s b", h, sg);
         check(x.command(cmd, 0, rep, sizeof rep) && !strcmp(rep, "TDD1,ota,error,version") && !a.begun, "a letter alone: refused"); }
+      check(OtaSession::versionCmp("D0.01", "0.0.44b") > 0 && OtaSession::versionCmp("0.0.44b", "D0.01") < 0 && OtaSession::versionCmp("D0.10", "D0.09") > 0
+            && OtaSession::versionCmp("D1.00", "D0.99") > 0 && OtaSession::versionCmp("D0.02", "D0.02") == 0, "D0.01-style versions (owner Dec 6)");
       check(OtaSession::versionCmp("2.9", "2.10") < 0 && OtaSession::versionCmp("2.26", "2.26") == 0 && OtaSession::versionCmp("3.0", "2.99") > 0, "version order");
       // 0.0.1b: alpha (old two-part and 'a') < beta ('b') < release (three parts, no letter)
       check(OtaSession::versionCmp("0.0.1b", "3.04") > 0 && OtaSession::versionCmp("3.04", "0.0.1b") < 0 && OtaSession::versionCmp("3.05a", "0.0.1b") < 0
